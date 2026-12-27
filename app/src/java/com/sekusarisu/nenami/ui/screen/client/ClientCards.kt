@@ -1,11 +1,11 @@
 package com.sekusarisu.nenami.ui.screen.client
 
+import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,18 +32,19 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.ManagedClient
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClientCard(
         client: ManagedClient,
@@ -54,9 +55,6 @@ internal fun ClientCard(
         onDelete: () -> Unit,
         modifier: Modifier = Modifier
 ) {
-    val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
-
     OutlinedCard(
             colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
             modifier = modifier.fillMaxWidth()
@@ -98,56 +96,8 @@ internal fun ClientCard(
                     modifier = Modifier.horizontalScroll(rememberScrollState(), true),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (client.ipv4.isNotBlank()) {
-                    AssistChip(
-                            colors =
-                                    AssistChipDefaults.assistChipColors(
-                                            MaterialTheme.colorScheme.primaryContainer
-                                    ),
-                            onClick = {
-                                clipboard.setText(AnnotatedString(client.ipv4))
-                                Toast.makeText(
-                                                context,
-                                                R.string.client_management_ip_copied,
-                                                Toast.LENGTH_SHORT
-                                        )
-                                        .show()
-                            },
-                            label = {
-                                Text(
-                                        stringResource(
-                                                R.string.client_management_ipv4,
-                                                client.ipv4.maskedIp(maskIpAddress)
-                                        )
-                                )
-                            }
-                    )
-                }
-                if (client.ipv6.isNotBlank()) {
-                    AssistChip(
-                            colors =
-                                    AssistChipDefaults.assistChipColors(
-                                            MaterialTheme.colorScheme.primaryContainer
-                                    ),
-                            onClick = {
-                                clipboard.setText(AnnotatedString(client.ipv6))
-                                Toast.makeText(
-                                                context,
-                                                R.string.client_management_ip_copied,
-                                                Toast.LENGTH_SHORT
-                                        )
-                                        .show()
-                            },
-                            label = {
-                                Text(
-                                        stringResource(
-                                                R.string.client_management_ipv6,
-                                                client.ipv6.maskedIp(maskIpAddress)
-                                        )
-                                )
-                            }
-                    )
-                }
+                IpChip(client.ipv4, maskIpAddress, R.string.client_management_ipv4)
+                IpChip(client.ipv6, maskIpAddress, R.string.client_management_ipv6)
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -172,6 +122,24 @@ internal fun ClientCard(
             }
         }
     }
+}
+
+@Composable
+private fun IpChip(address: String, mask: Boolean, label: Int) {
+    if (address.isBlank()) return
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    AssistChip(
+        colors = AssistChipDefaults.assistChipColors(MaterialTheme.colorScheme.primaryContainer),
+        onClick = {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(null, address)))
+                Toast.makeText(context, R.string.client_management_ip_copied, Toast.LENGTH_SHORT).show()
+            }
+        },
+        label = { Text(stringResource(label, address.maskedIp(mask))) }
+    )
 }
 
 @Composable
@@ -223,11 +191,6 @@ internal fun SortModeClientCard(
             )
         }
     }
-}
-
-internal fun List<ManagedClient>.moveItem(fromIndex: Int, toIndex: Int): List<ManagedClient> {
-    if (fromIndex == toIndex || fromIndex !in indices || toIndex !in indices) return this
-    return toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
 }
 
 @Composable

@@ -3,19 +3,15 @@ package com.sekusarisu.nenami.ui.screen.client
 import android.content.Context
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.domain.model.AuthType
-import com.sekusarisu.nenami.domain.model.ManagedClient
-import com.sekusarisu.nenami.domain.model.ServerInstance
-import com.sekusarisu.nenami.domain.model.DashboardSession
 import com.sekusarisu.nenami.domain.repository.ClientRepository
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
-import com.sekusarisu.nenami.ui.screen.isSessionAuthError
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class ClientManagementViewModel(
         private val clientRepository: ClientRepository,
-        private val serverRepository: ServerRepository,
+        serverRepository: ServerRepository,
         private val context: Context
 ) :
         MviViewModel<
@@ -23,7 +19,13 @@ class ClientManagementViewModel(
                 ClientManagementContract.Event,
                 ManagementEffect>(ClientManagementContract.State()) {
 
-    private var hasLoadedOnce = false
+    private val management = ManagementSession(
+        serverRepository, context, R.string.client_management_guest_unsupported, ::sendEffect
+    ) {
+        setState { copy(isLoading = false, isRefreshing = false, isReordering = false, error = null) }
+    }
+
+    private var loadJob: Job? = null
 
     init {
         loadClients()
@@ -31,7 +33,7 @@ class ClientManagementViewModel(
 
     override fun onEvent(event: ClientManagementContract.Event) {
         when (event) {
-            is ClientManagementContract.Event.Refresh -> loadClients(refresh = true)
+            is ClientManagementContract.Event.Refresh -> refreshIfLoaded()
             is ClientManagementContract.Event.Retry -> loadClients()
             is ClientManagementContract.Event.SearchChanged -> {
                 setState { copy(searchQuery = event.query) }
@@ -66,17 +68,18 @@ class ClientManagementViewModel(
     }
 
     fun refreshIfLoaded() {
-        if (!hasLoadedOnce) return
+        if (currentState.directory == null) return
         if (currentState.isLoading || currentState.isRefreshing || currentState.isReordering) return
         loadClients(refresh = true)
     }
 
     private fun loadClients(refresh: Boolean = false) {
+        loadJob?.cancel()
         setState {
             if (refresh) copy(isRefreshing = true) else copy(isLoading = true, error = null)
         }
-        screenModelScope.launch {
-            withServerSession(
+        loadJob = screenModelScope.launch {
+            management.run(
                 onError = { e ->
                     if (refresh) {
                         setState { copy(isRefreshing = false) }
@@ -87,14 +90,19 @@ class ClientManagementViewModel(
                         setState { copy(isLoading = false, error = message) }
                     }
                 }
-            ) { session ->
+            ) { session, serverId ->
                 val clients = clientRepository.listClients(session)
-                hasLoadedOnce = true
-                updateClientsState(clients)
+                val groups = clients.flatMap { it.groups.values }.filter { it.isNotBlank() }.distinct().sorted()
                 setState {
-                    if (refresh) copy(isRefreshing = false, error = null, serverBaseUrl = session.baseUrl)
-                    else copy(isLoading = false, error = null, serverBaseUrl = session.baseUrl)
+                    copy(
+                        directory = ClientDirectory(serverId, session.baseUrl, clients),
+                        groups = groups,
+                        isLoading = false,
+                        isRefreshing = false,
+                        error = null
+                    )
                 }
+                applyFilters()
             }
         }
     }
@@ -118,7 +126,7 @@ class ClientManagementViewModel(
         val target = currentState.pendingDeleteClient ?: return
         setState { copy(pendingDeleteClient = null) }
         screenModelScope.launch {
-            withServerSession(
+            management.run(
                     onError = { e ->
                         sendEffect(
                                 ManagementEffect.ShowToast(
@@ -129,7 +137,7 @@ class ClientManagementViewModel(
                                 )
                         )
                     }
-            ) { session ->
+            ) { session, _ ->
                 clientRepository.deleteClient(
                         session = session,
                         uuid = target.uuid
@@ -145,20 +153,10 @@ class ClientManagementViewModel(
     }
 
     private fun commitReorder(orderedUuids: List<String>) {
-        val currentClients = currentState.clients
-        val currentOrder = currentClients.map { it.uuid }
-        if (orderedUuids == currentOrder) return
-        if (orderedUuids.size != currentClients.size) return
-        if (orderedUuids.toSet() != currentOrder.toSet()) return
-
-        val reorderedWeights =
-                orderedUuids.mapIndexed { index, uuid ->
-                    uuid to (orderedUuids.size - index) * 10
-                }
-
+        val weights = reorderWeights(currentState.clients.map { it.uuid }, orderedUuids) ?: return
         setState { copy(isReordering = true) }
         screenModelScope.launch {
-            withServerSession(
+            management.run(
                     onError = { e ->
                         setState { copy(isReordering = false, isSortMode = false) }
                         loadClients(refresh = true)
@@ -171,21 +169,15 @@ class ClientManagementViewModel(
                                 )
                         )
                     }
-            ) { session ->
+            ) { session, _ ->
                 clientRepository.reorderClients(
                         session = session,
-                        weights = reorderedWeights.toMap()
+                        weights = weights
                 )
                 setState { copy(isReordering = false) }
                 loadClients(refresh = true)
             }
         }
-    }
-
-    private fun updateClientsState(clients: List<ManagedClient>) {
-        val groups = clients.flatMap { it.groups.values }.filter { it.isNotBlank() }.distinct().sorted()
-        setState { copy(clients = clients, groups = groups) }
-        applyFilters()
     }
 
     private fun applyFilters() {
@@ -206,44 +198,5 @@ class ClientManagementViewModel(
                     matchesSearch && matchesGroup
                 }
         setState { copy(filteredClients = filtered) }
-    }
-
-    private suspend fun withServerSession(
-        onError: (Throwable) -> Unit,
-        block: suspend (DashboardSession) -> Unit
-    ) {
-        var server: ServerInstance? = null
-        try {
-            server = serverRepository.getActive()
-                ?: throw Exception(context.getString(R.string.error_no_server_selected))
-            if (server.authType == AuthType.GUEST) {
-                throw IllegalStateException(context.getString(R.string.client_management_guest_unsupported))
-            }
-            block(serverRepository.ensureSession(server))
-        } catch (e: Exception) {
-            if (server != null && handleSessionExpired(server, e)) return
-            onError(e)
-        }
-    }
-
-    private fun handleSessionExpired(server: ServerInstance, error: Throwable): Boolean {
-        if (!error.isSessionAuthError()) return false
-        if (server.authType == AuthType.GUEST) return false
-        setState { copy(isLoading = false, isRefreshing = false, isReordering = false, error = null) }
-        sendEffect(
-                ManagementEffect.ShowToast(
-                        error.message ?: context.getString(R.string.error_no_session)
-                )
-        )
-        if (server.authType == AuthType.PAT) {
-            sendEffect(ManagementEffect.NavigateToServerEdit(server.id))
-        } else {
-            sendEffect(
-                    ManagementEffect.NavigateToServerRelogin(
-                            serverId = server.id,
-                    )
-            )
-        }
-        return true
     }
 }

@@ -79,7 +79,7 @@ val appModule = module {
     }
     factory { NodeListViewModel(get(), get(), androidContext()) }
     factory { ClientManagementViewModel(get(), get(), androidContext()) }
-    factory { PingTaskManagementViewModel(get(), get(), get(), androidContext()) }
+    factory { PingTaskManagementViewModel(get(), get(), androidContext()) }
     factory { (uuid: String) -> ClientEditViewModel(uuid, get(), get(), androidContext()) }
     factory { SettingsViewModel(get(), get(), androidContext()) }
     factory { AboutViewModel(get()) }

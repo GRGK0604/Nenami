@@ -53,15 +53,12 @@ import org.koin.core.parameter.parametersOf
 
 class SshTerminalScreen(private val uuid: String, private val nodeName: String) : Screen {
 
-    @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         val viewModel = koinScreenModel<SshTerminalViewModel> { parametersOf(uuid) }
         val state by viewModel.state.collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
-        val snippetNameEmptyMessage = stringResource(R.string.terminal_snippet_name_empty)
-        val snippetContentEmptyMessage = stringResource(R.string.terminal_snippet_content_empty)
 
         LaunchedEffect(Unit) {
             viewModel.effect.collect { effect ->
@@ -75,300 +72,265 @@ class SshTerminalScreen(private val uuid: String, private val nodeName: String) 
 
         var showDisconnectDialog by remember { mutableStateOf(false) }
         var showRebootDialog by remember { mutableStateOf(false) }
-        var showSnippetEditorDialog by rememberSaveable { mutableStateOf(false) }
-        var editingSnippetId by rememberSaveable { mutableStateOf<String?>(null) }
-        var snippetTitle by rememberSaveable { mutableStateOf("") }
-        var snippetContent by rememberSaveable { mutableStateOf("") }
-        var snippetAppendEnter by rememberSaveable { mutableStateOf(false) }
-        var snippetPendingDelete by remember { mutableStateOf<TerminalSnippet?>(null) }
-
-        fun resetSnippetEditor(snippet: TerminalSnippet? = null) {
-            editingSnippetId = snippet?.id
-            snippetTitle = snippet?.title.orEmpty()
-            snippetContent = snippet?.content.orEmpty()
-            snippetAppendEnter = snippet?.appendEnter ?: false
-        }
 
         Scaffold(
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
-                    TopAppBar(
-                            title = {
-                                Column {
-                                    Text(
-                                            text = nodeName,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            style = MaterialTheme.typography.titleMedium
-                                    )
-                                    Text(
-                                            text =
-                                                    when {
-                                                        state.isConnecting -> "正在连接…"
-                                                        state.isConnected -> "已连接"
-                                                        state.error != null -> "连接失败"
-                                                        else -> "SSH 终端"
-                                                    },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            navigationIcon = {
-                                IconButton(onClick = soundClick { navigator.pop() }) {
-                                    Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(R.string.action_back)
-                                    )
-                                }
-                            },
-                            actions = {
-                                IconButton(
-                                        onClick = soundClick { showDisconnectDialog = true },
-                                        enabled = state.isConnected
-                                ) {
-                                    Icon(
-                                            imageVector = Icons.Filled.LinkOff,
-                                            contentDescription = stringResource(R.string.ssh_disconnect_title)
-                                    )
-                                }
-                                IconButton(
-                                        onClick = soundClick { showRebootDialog = true },
-                                        enabled = state.isConnected
-                                ) {
-                                    Icon(
-                                            imageVector = Icons.Filled.RestartAlt,
-                                            contentDescription = stringResource(R.string.ssh_reboot_title)
-                                    )
-                                }
-                                IconButton(
-                                        onClick = soundClick {
-                                            viewModel.onEvent(SshTerminalContract.Event.ToggleSnippetsPanel)
-                                        }
-                                ) {
-                                    Icon(
-                                            imageVector = Icons.Filled.Code,
-                                            contentDescription =
-                                                    stringResource(R.string.terminal_snippets_title)
-                                    )
-                                }
-                            },
-                            colors =
-                                    TopAppBarDefaults.topAppBarColors(
-                                            containerColor = MaterialTheme.colorScheme.surface
-                                    )
-                    )
-                }
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                TerminalTopBar(
+                    nodeName = nodeName,
+                    state = state,
+                    onBack = { navigator.pop() },
+                    onDisconnect = { showDisconnectDialog = true },
+                    onReboot = { showRebootDialog = true },
+                    onSnippets = { viewModel.onEvent(SshTerminalContract.Event.ToggleSnippetsPanel) }
+                )
+            }
         ) { innerPadding ->
-            Box(
-                    modifier =
-                            Modifier.fillMaxSize()
-                                    .padding(innerPadding)
-                                    .imePadding()
-                                    .background(Color.Black)
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        TerminalContent(viewModel = viewModel, fontSize = state.fontSize)
-
-                        if (state.isConnecting) {
-                            Box(
-                                    modifier =
-                                            Modifier.fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.8f)),
-                                    contentAlignment = Alignment.Center
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    CircularProgressIndicator(color = Color.White)
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                            "正在连接 SSH…",
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
-                            }
-                        }
-
-                        if (!state.isConnecting && state.error != null) {
-                            Box(
-                                    modifier =
-                                            Modifier.fillMaxSize()
-                                                    .background(Color.Black.copy(alpha = 0.85f)),
-                                    contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier.padding(24.dp)
-                                ) {
-                                    Text(
-                                            "连接失败",
-                                            color = Color.White,
-                                            style = MaterialTheme.typography.titleMedium
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                            state.error!!,
-                                            color = Color.LightGray,
-                                            style = MaterialTheme.typography.bodySmall
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    TextButton(onClick = soundClick { navigator.pop() }) {
-                                        Text("返回", color = Color.White)
-                                    }
-                                }
-                            }
-                        }
+            Box(Modifier.fillMaxSize().padding(innerPadding).imePadding().background(Color.Black)) {
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        TerminalContent(viewModel, state.fontSize)
+                        TerminalStatus(state) { navigator.pop() }
                     }
-
                     HorizontalDivider(color = Color.DarkGray, thickness = 0.5.dp)
 
                     SpecialKeysToolbar(
                             ctrlActive = state.ctrlActive,
                             altActive = state.altActive,
                             fnMode = state.fnMode,
-                            onKey = { bytes -> viewModel.sendInput(bytes) },
+                            onKey = viewModel::sendInput,
                             onToggleCtrl = { viewModel.onEvent(SshTerminalContract.Event.ToggleCtrl) },
                             onToggleAlt = { viewModel.onEvent(SshTerminalContract.Event.ToggleAlt) },
                             onToggleFn = { viewModel.onEvent(SshTerminalContract.Event.ToggleFn) },
-                            isCursorAppMode = {
-                                viewModel.terminalBridge.session.emulator
-                                    ?.isCursorKeysApplicationMode ?: false
-                            },
+                            isCursorAppMode = viewModel.terminalBridge::isCursorAppMode,
                             modifier =
                                     Modifier.fillMaxWidth()
                                             .background(MaterialTheme.colorScheme.primaryContainer)
                     )
                 }
-
-                SnippetsSidebar(
-                        visible = state.isSnippetsPanelOpen,
-                        snippets = state.snippets,
-                        isConnected = state.isConnected,
-                        onDismiss = {
-                            viewModel.onEvent(SshTerminalContract.Event.SetSnippetsPanelOpen(false))
-                        },
-                        onStartCreate = {
-                            resetSnippetEditor()
-                            showSnippetEditorDialog = true
-                        },
-                        onStartEdit = {
-                            resetSnippetEditor(it)
-                            showSnippetEditorDialog = true
-                        },
-                        onDeleteRequest = { snippetPendingDelete = it },
-                        onSend = viewModel::sendSnippet
-                )
+                TerminalSnippets(state, viewModel)
             }
         }
 
-        if (showSnippetEditorDialog) {
-            SnippetEditorDialog(
-                    editingSnippetId = editingSnippetId,
-                    snippetTitle = snippetTitle,
-                    snippetContent = snippetContent,
-                    snippetAppendEnter = snippetAppendEnter,
-                    onDismiss = { showSnippetEditorDialog = false },
-                    onTitleChange = { snippetTitle = it },
-                    onContentChange = { snippetContent = it },
-                    onAppendEnterChange = { snippetAppendEnter = it },
-                    onSave = {
-                        val normalizedTitle = snippetTitle.trim()
-                        val normalizedContent =
-                                snippetContent.replace("\r\n", "\n").replace('\r', '\n')
-                        if (normalizedTitle.isEmpty()) {
-                            Toast.makeText(context, snippetNameEmptyMessage, Toast.LENGTH_SHORT).show()
-                            return@SnippetEditorDialog
-                        }
-                        if (normalizedContent.isBlank()) {
-                            Toast.makeText(context, snippetContentEmptyMessage, Toast.LENGTH_SHORT)
-                                    .show()
-                            return@SnippetEditorDialog
-                        }
-                        val saved =
-                                viewModel.saveSnippet(
-                                        snippetId = editingSnippetId,
-                                        title = normalizedTitle,
-                                        content = normalizedContent,
-                                        appendEnter = snippetAppendEnter
-                                )
-                        if (saved) {
-                            showSnippetEditorDialog = false
-                            resetSnippetEditor()
-                        }
-                    }
-            )
-        }
-
         if (showDisconnectDialog) {
-            AlertDialog(
-                    onDismissRequest = { showDisconnectDialog = false },
-                    title = { Text(stringResource(R.string.ssh_disconnect_title)) },
-                    text = { Text(stringResource(R.string.ssh_disconnect_confirm)) },
-                    confirmButton = {
-                        TextButton(onClick = soundClick {
-                            showDisconnectDialog = false
-                            viewModel.sendInput(byteArrayOf(4))
-                        }) {
-                            Text(stringResource(R.string.action_confirm))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = soundClick { showDisconnectDialog = false }) {
-                            Text(stringResource(R.string.action_cancel))
-                        }
-                    }
+            TerminalConfirmation(
+                title = stringResource(R.string.ssh_disconnect_title),
+                message = stringResource(R.string.ssh_disconnect_confirm),
+                onDismiss = { showDisconnectDialog = false },
+                onConfirm = { viewModel.sendInput(byteArrayOf(4)) }
             )
         }
-
         if (showRebootDialog) {
-            AlertDialog(
-                    onDismissRequest = { showRebootDialog = false },
-                    title = { Text(stringResource(R.string.ssh_reboot_title)) },
-                    text = { Text(stringResource(R.string.ssh_reboot_confirm)) },
-                    confirmButton = {
-                        TextButton(onClick = soundClick {
-                            showRebootDialog = false
-                            viewModel.sendInput("reboot\n".toByteArray())
-                        }) {
-                            Text(stringResource(R.string.action_confirm))
-                        }
-                    },
-                dismissButton = {
-                    TextButton(onClick = soundClick { showRebootDialog = false }) {
-                        Text(stringResource(R.string.action_cancel))
-                        }
-                }
-            )
-        }
-
-        snippetPendingDelete?.let { snippet ->
-            AlertDialog(
-                    onDismissRequest = { snippetPendingDelete = null },
-                    title = { Text(stringResource(R.string.terminal_snippet_delete_title)) },
-                    text = {
-                        Text(
-                                stringResource(
-                                        R.string.terminal_snippet_delete_confirm,
-                                        snippet.title
-                                )
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = soundClick {
-                            viewModel.deleteSnippet(snippet.id)
-                            if (editingSnippetId == snippet.id) resetSnippetEditor()
-                            snippetPendingDelete = null
-                        }) {
-                            Text(stringResource(R.string.action_delete))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = soundClick { snippetPendingDelete = null }) {
-                            Text(stringResource(R.string.action_cancel))
-                        }
-                    }
+            TerminalConfirmation(
+                title = stringResource(R.string.ssh_reboot_title),
+                message = stringResource(R.string.ssh_reboot_confirm),
+                onDismiss = { showRebootDialog = false },
+                onConfirm = { viewModel.sendInput("reboot\n".toByteArray()) }
             )
         }
     }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun TerminalTopBar(
+    nodeName: String,
+    state: SshTerminalContract.State,
+    onBack: () -> Unit,
+    onDisconnect: () -> Unit,
+    onReboot: () -> Unit,
+    onSnippets: () -> Unit
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = nodeName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = when {
+                        state.isConnecting -> "正在连接…"
+                        state.isConnected -> "已连接"
+                        state.error != null -> "连接失败"
+                        else -> "SSH 终端"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = soundClick { onBack() }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+            }
+        },
+        actions = {
+            IconButton(onClick = soundClick { onDisconnect() }, enabled = state.isConnected) {
+                Icon(Icons.Filled.LinkOff, stringResource(R.string.ssh_disconnect_title))
+            }
+            IconButton(onClick = soundClick { onReboot() }, enabled = state.isConnected) {
+                Icon(Icons.Filled.RestartAlt, stringResource(R.string.ssh_reboot_title))
+            }
+            IconButton(onClick = soundClick { onSnippets() }) {
+                Icon(Icons.Filled.Code, stringResource(R.string.terminal_snippets_title))
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+    )
+}
+
+@Composable
+private fun TerminalStatus(state: SshTerminalContract.State, onBack: () -> Unit) {
+    if (state.isConnecting) {
+        Box(
+                modifier =
+                        Modifier.fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.8f)),
+                contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = Color.White)
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                        "正在连接 SSH…",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+    }
+
+    if (!state.isConnecting && state.error != null) {
+        Box(
+                modifier =
+                        Modifier.fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.85f)),
+                contentAlignment = Alignment.Center
+        ) {
+            Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(24.dp)
+            ) {
+                Text(
+                        "连接失败",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                        state.error,
+                        color = Color.LightGray,
+                        style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                TextButton(onClick = soundClick { onBack() }) {
+                    Text("返回", color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TerminalSnippets(state: SshTerminalContract.State, viewModel: SshTerminalViewModel) {
+    val context = LocalContext.current
+    val snippetNameEmptyMessage = stringResource(R.string.terminal_snippet_name_empty)
+    val snippetContentEmptyMessage = stringResource(R.string.terminal_snippet_content_empty)
+    var showSnippetEditorDialog by rememberSaveable { mutableStateOf(false) }
+    var editingSnippetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var snippetTitle by rememberSaveable { mutableStateOf("") }
+    var snippetContent by rememberSaveable { mutableStateOf("") }
+    var snippetAppendEnter by rememberSaveable { mutableStateOf(false) }
+    var snippetPendingDelete by remember { mutableStateOf<TerminalSnippet?>(null) }
+
+    fun resetSnippetEditor(snippet: TerminalSnippet? = null) {
+        editingSnippetId = snippet?.id
+        snippetTitle = snippet?.title.orEmpty()
+        snippetContent = snippet?.content.orEmpty()
+        snippetAppendEnter = snippet?.appendEnter ?: false
+    }
+
+    SnippetsSidebar(
+            visible = state.isSnippetsPanelOpen,
+            snippets = state.snippets,
+            isConnected = state.isConnected,
+            onDismiss = {
+                viewModel.onEvent(SshTerminalContract.Event.SetSnippetsPanelOpen(false))
+            },
+            onStartCreate = {
+                resetSnippetEditor()
+                showSnippetEditorDialog = true
+            },
+            onStartEdit = {
+                resetSnippetEditor(it)
+                showSnippetEditorDialog = true
+            },
+            onDeleteRequest = { snippetPendingDelete = it },
+            onSend = viewModel::sendSnippet
+    )
+
+    if (showSnippetEditorDialog) {
+        SnippetEditorDialog(
+            editingSnippetId = editingSnippetId,
+            snippetTitle = snippetTitle,
+            snippetContent = snippetContent,
+            snippetAppendEnter = snippetAppendEnter,
+            onDismiss = { showSnippetEditorDialog = false },
+            onTitleChange = { snippetTitle = it },
+            onContentChange = { snippetContent = it },
+            onAppendEnterChange = { snippetAppendEnter = it },
+            onSave = {
+                when {
+                    snippetTitle.isBlank() ->
+                        Toast.makeText(context, snippetNameEmptyMessage, Toast.LENGTH_SHORT).show()
+                    snippetContent.isBlank() ->
+                        Toast.makeText(context, snippetContentEmptyMessage, Toast.LENGTH_SHORT).show()
+                    viewModel.saveSnippet(editingSnippetId, snippetTitle, snippetContent, snippetAppendEnter) -> {
+                        showSnippetEditorDialog = false
+                        resetSnippetEditor()
+                    }
+                }
+            }
+        )
+    }
+
+    snippetPendingDelete?.let { snippet ->
+        TerminalConfirmation(
+            title = stringResource(R.string.terminal_snippet_delete_title),
+            message = stringResource(R.string.terminal_snippet_delete_confirm, snippet.title),
+            confirmLabel = stringResource(R.string.action_delete),
+            onDismiss = { snippetPendingDelete = null },
+            onConfirm = {
+                viewModel.deleteSnippet(snippet.id)
+                if (editingSnippetId == snippet.id) resetSnippetEditor()
+            }
+        )
+    }
+}
+
+@Composable
+private fun TerminalConfirmation(
+    title: String,
+    message: String,
+    confirmLabel: String = stringResource(R.string.action_confirm),
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = soundClick {
+                onDismiss()
+                onConfirm()
+            }) { Text(confirmLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = soundClick { onDismiss() }) { Text(stringResource(R.string.action_cancel)) }
+        }
+    )
 }

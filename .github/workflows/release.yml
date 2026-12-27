@@ -4,12 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '发布标签，同时用作 Release 标题（例如 v1.1.1）'
+        description: '发布标签和 Release 标题，例如 v1.1.2 或 1.1.2'
         required: true
         type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: nenami-release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -19,30 +23,47 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Check release tag
+      - name: Set APK version from tag
+        shell: bash
         run: |
-          ref="refs/tags/$TAG"
-          if ! git check-ref-format "$ref"; then
-            echo "::error::请输入有效的 Git 标签名，例如 v1.1.1"
+          if [[ ! "$TAG" =~ ^v?(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
+            echo "::error::标签格式应为 v主版本.次版本.修订号，例如 v1.1.2。次版本和修订号最多三位，不允许前导零。"
             exit 1
           fi
+          code=$((BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3]))
+          if (( code < 1 || code > 2100000000 )); then
+            echo "::error::标签换算出的 versionCode 必须在 1 到 2100000000 之间"
+            exit 1
+          fi
+          ref="refs/tags/$TAG"
           if git show-ref --verify --quiet "$ref" && [[ "$(git rev-parse "$ref^{commit}")" != "$GITHUB_SHA" ]]; then
             echo "::error::标签 $TAG 已指向其他提交，请改用新标签或选择对应的提交。"
             exit 1
           fi
+          git show refs/remotes/origin/main:update.json |
+            jq -e --arg name "${TAG#v}" --argjson code "$code" '
+              def parts: split(".") | map(tonumber);
+              if $code <= .versionCode or ($name | parts) <= (.versionName | parts) then
+                error("发布版本必须高于 main 上的 \(.versionName)（\(.versionCode)）")
+              else
+                .versionName = $name | .versionCode = $code
+              end
+            ' > update.json
+          echo "versionName=${TAG#v} versionCode=$code"
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build signed ARM64 APK
         id: build
@@ -55,20 +76,29 @@ jobs:
         run: |
           printf '%s' "${KEYSTORE_BASE64:?缺少 KEYSTORE_BASE64}" | base64 --decode > "$KEYSTORE_FILE"
           unset KEYSTORE_BASE64
-          sh gradlew :app:assembleRelease
-          apk="Nenami-${TAG//\//-}-arm64-v8a.apk"
+          ./gradlew :app:assembleRelease
+          jq -e --slurpfile expected update.json '
+            .elements | length == 1 and
+              .[0].versionName == $expected[0].versionName and
+              .[0].versionCode == $expected[0].versionCode
+          ' app/build/outputs/apk/release/output-metadata.json > /dev/null || {
+            echo "::error::APK 版本与发布标签不一致"
+            exit 1
+          }
+          apk="Nenami-${TAG}-arm64-v8a.apk"
           mv app/build/outputs/apk/release/app-release.apk "$apk"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Nenami-arm64-v8a
           path: ${{ steps.build.outputs.apk }}
           if-no-files-found: error
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        id: release
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.tag }}
@@ -76,3 +106,20 @@ jobs:
           generate_release_notes: true
           files: ${{ steps.build.outputs.apk }}
           fail_on_unmatched_files: true
+
+      - name: Update main version after publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+          RELEASE_NOTES: ${{ steps.release.outputs.body }}
+        shell: bash
+        run: |
+          sha=$(git rev-parse refs/remotes/origin/main:update.json)
+          jq --indent 4 --arg url "${RELEASE_URL:?缺少 Release 地址}" \
+            --arg notes "${RELEASE_NOTES:-发布 Nenami $TAG}" \
+            '.downloadUrl = $url | .changelog = $notes' update.json > "$RUNNER_TEMP/update.json"
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/update.json" \
+            -f branch=main -f sha="$sha" \
+            -f message="同步 Nenami $TAG 的版本信息和更新日志" \
+            -f content="$(base64 -w 0 "$RUNNER_TEMP/update.json")" \
+            --jq '.commit.html_url'

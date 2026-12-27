@@ -15,10 +15,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -36,10 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.domain.model.AdminPingTask
 import com.sekusarisu.nenami.domain.model.PingTaskType
 import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
-import com.sekusarisu.nenami.ui.screen.soundClick
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -48,15 +44,17 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 internal fun PingTaskManagementPane(
     state: PingTaskManagementContract.State,
     onEvent: (PingTaskManagementContract.Event) -> Unit,
+    refreshingClients: Boolean,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     when {
         state.isLoading -> LoadingPane(modifier)
-        state.error != null -> ErrorPane(state.error.orEmpty(), onEvent, modifier)
+        state.error != null -> ErrorPane(state.error.orEmpty(), modifier, onRefresh)
         else -> {
             PullToRefreshBox(
-                isRefreshing = state.isRefreshing,
-                onRefresh = { onEvent(PingTaskManagementContract.Event.Refresh) },
+                isRefreshing = refreshingClients || state.isRefreshing,
+                onRefresh = onRefresh,
                 modifier = modifier.fillMaxSize()
             ) {
                 AdaptiveContentPane(modifier = Modifier.fillMaxSize(), maxWidth = 920.dp) {
@@ -227,39 +225,6 @@ private fun ServerViewSection(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
-}
-
-@Composable
-private fun LoadingPane(modifier: Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CircularProgressIndicator()
-    }
-}
-
-@Composable
-private fun ErrorPane(
-    error: String,
-    onEvent: (PingTaskManagementContract.Event) -> Unit,
-    modifier: Modifier
-) {
-    AdaptiveContentPane(modifier = modifier, maxWidth = 920.dp) {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Text(text = error, color = MaterialTheme.colorScheme.error)
-            Spacer(modifier = Modifier.height(16.dp))
-            OutlinedButton(onClick = soundClick { onEvent(PingTaskManagementContract.Event.Retry) }) {
-                Text(stringResource(R.string.action_retry))
-            }
-        }
-    }
-}
-
-private fun List<AdminPingTask>.moveItem(fromIndex: Int, toIndex: Int): List<AdminPingTask> {
-    if (fromIndex == toIndex || fromIndex !in indices || toIndex !in indices) return this
-    return toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
 }
 
 @Composable

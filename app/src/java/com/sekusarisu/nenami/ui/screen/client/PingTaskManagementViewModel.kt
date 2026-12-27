@@ -3,24 +3,17 @@ package com.sekusarisu.nenami.ui.screen.client
 import android.content.Context
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.domain.model.AdminPingTask
-import com.sekusarisu.nenami.domain.model.AuthType
-import com.sekusarisu.nenami.domain.model.ManagedClient
-import com.sekusarisu.nenami.domain.model.ServerInstance
-import com.sekusarisu.nenami.domain.model.DashboardSession
 import com.sekusarisu.nenami.domain.model.applyTo
 import com.sekusarisu.nenami.domain.model.toDraft
-import com.sekusarisu.nenami.domain.repository.ClientRepository
 import com.sekusarisu.nenami.domain.repository.PingTaskRepository
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
-import com.sekusarisu.nenami.ui.screen.isSessionAuthError
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class PingTaskManagementViewModel(
     private val pingTaskRepository: PingTaskRepository,
-    private val clientRepository: ClientRepository,
-    private val serverRepository: ServerRepository,
+    serverRepository: ServerRepository,
     private val context: Context
 ) :
     MviViewModel<
@@ -29,13 +22,17 @@ class PingTaskManagementViewModel(
         ManagementEffect
     >(PingTaskManagementContract.State()) {
 
-    private var hasLoadedOnce = false
+    private val management = ManagementSession(
+        serverRepository, context, R.string.ping_task_management_guest_unsupported, ::sendEffect
+    ) {
+        setState { copy(isLoading = false, isRefreshing = false, isReordering = false, isSaving = false, error = null) }
+    }
+
+    private var loadJob: Job? = null
+    private var requestedDirectory: ClientDirectory? = null
 
     override fun onEvent(event: PingTaskManagementContract.Event) {
         when (event) {
-            is PingTaskManagementContract.Event.EnsureLoaded -> ensureLoaded()
-            is PingTaskManagementContract.Event.Refresh -> loadTasks(refresh = true)
-            is PingTaskManagementContract.Event.Retry -> loadTasks()
             is PingTaskManagementContract.Event.SearchChanged -> {
                 setState { copy(searchQuery = event.query) }
                 applyFilters()
@@ -106,25 +103,25 @@ class PingTaskManagementViewModel(
         }
     }
 
-    fun refreshIfLoaded() {
-        if (!hasLoadedOnce) return
-        if (currentState.isLoading || currentState.isRefreshing || currentState.isSaving || currentState.isReordering) {
-            return
-        }
-        loadTasks(refresh = true)
+    fun showDirectory(directory: ClientDirectory) {
+        if (directory !== requestedDirectory) loadTasks(directory)
     }
 
-    private fun ensureLoaded() {
-        if (hasLoadedOnce || currentState.isLoading) return
-        loadTasks()
+    private fun reloadTasks() {
+        requestedDirectory?.let { loadTasks(it) }
     }
 
-    private fun loadTasks(refresh: Boolean = false) {
+    private fun loadTasks(directory: ClientDirectory) {
+        loadJob?.cancel()
+        requestedDirectory = directory
+        val previous = currentState.directory
+        val refresh = previous?.serverId == directory.serverId && previous.baseUrl == directory.baseUrl
         setState {
-            if (refresh) copy(isRefreshing = true) else copy(isLoading = true, error = null)
+            if (refresh) copy(isRefreshing = true)
+            else PingTaskManagementContract.State(isLoading = true)
         }
-        screenModelScope.launch {
-            withServerSession(
+        loadJob = screenModelScope.launch {
+            management.run(
                 onError = { e ->
                     if (refresh) {
                         setState { copy(isRefreshing = false) }
@@ -135,15 +132,15 @@ class PingTaskManagementViewModel(
                         setState { copy(isLoading = false, error = message) }
                     }
                 }
-            ) { session ->
-                val clients = clientRepository.listClients(session)
-                val tasks = pingTaskRepository.listPingTasks(session, clients)
-                hasLoadedOnce = true
-                updateLoadedState(clients, tasks)
-                setState {
-                    if (refresh) copy(isRefreshing = false, error = null)
-                    else copy(isLoading = false, error = null)
+            ) { session, serverId ->
+                check(directory.serverId == serverId && directory.baseUrl == session.baseUrl) {
+                    "面板已切换，请刷新后重试"
                 }
+                val tasks = pingTaskRepository.listPingTasks(session, directory.clients)
+                setState {
+                    copy(directory = directory, tasks = tasks, isLoading = false, isRefreshing = false, error = null)
+                }
+                applyFilters()
             }
         }
     }
@@ -209,7 +206,7 @@ class PingTaskManagementViewModel(
         val editor = currentState.editor ?: return
         setState { copy(isSaving = true) }
         screenModelScope.launch {
-            withServerSession(
+            management.run(
                 onError = { e ->
                     setState { copy(isSaving = false) }
                     sendEffect(
@@ -221,7 +218,7 @@ class PingTaskManagementViewModel(
                         )
                     )
                 }
-            ) { session ->
+            ) { session, _ ->
                 when (editor.mode) {
                     PingTaskManagementContract.EditorMode.CREATE -> {
                         pingTaskRepository.addPingTask(
@@ -252,7 +249,7 @@ class PingTaskManagementViewModel(
                     }
                 }
                 setState { copy(isSaving = false, editor = null) }
-                loadTasks(refresh = true)
+                reloadTasks()
             }
         }
     }
@@ -261,7 +258,7 @@ class PingTaskManagementViewModel(
         val target = currentState.pendingDeleteTask ?: return
         setState { copy(pendingDeleteTask = null, isSaving = true) }
         screenModelScope.launch {
-            withServerSession(
+            management.run(
                 onError = { e ->
                     setState { copy(isSaving = false) }
                     sendEffect(
@@ -273,7 +270,7 @@ class PingTaskManagementViewModel(
                         )
                     )
                 }
-            ) { session ->
+            ) { session, _ ->
                 pingTaskRepository.deletePingTasks(
                     session = session,
                     ids = listOf(target.id)
@@ -284,7 +281,7 @@ class PingTaskManagementViewModel(
                         context.getString(R.string.ping_task_management_deleted, target.name)
                     )
                 )
-                loadTasks(refresh = true)
+                reloadTasks()
             }
         }
     }
@@ -320,7 +317,7 @@ class PingTaskManagementViewModel(
 
         setState { copy(isSaving = true) }
         screenModelScope.launch {
-            withServerSession(
+            management.run(
                 onError = { e ->
                     setState { copy(isSaving = false) }
                     sendEffect(
@@ -332,7 +329,7 @@ class PingTaskManagementViewModel(
                         )
                     )
                 }
-            ) { session ->
+            ) { session, _ ->
                 if (updatedTasks.isNotEmpty()) {
                     pingTaskRepository.updatePingTasks(
                         session = session,
@@ -349,29 +346,19 @@ class PingTaskManagementViewModel(
                         )
                     )
                 )
-                loadTasks(refresh = true)
+                reloadTasks()
             }
         }
     }
 
     private fun commitReorder(orderedIds: List<String>) {
-        val currentTasks = currentState.tasks
-        val currentOrder = currentTasks.map { it.id }
-        if (orderedIds == currentOrder) return
-        if (orderedIds.size != currentTasks.size) return
-        if (orderedIds.toSet() != currentOrder.toSet()) return
-
-        val reorderedWeights =
-            orderedIds.mapIndexed { index, id ->
-                id to (orderedIds.size - index) * 10
-            }
-
+        val weights = reorderWeights(currentState.tasks.map { it.id }, orderedIds) ?: return
         setState { copy(isReordering = true) }
         screenModelScope.launch {
-            withServerSession(
+            management.run(
                 onError = { e ->
                     setState { copy(isReordering = false, isSortMode = false) }
-                    loadTasks(refresh = true)
+                    reloadTasks()
                     sendEffect(
                         ManagementEffect.ShowToast(
                             context.getString(
@@ -381,23 +368,15 @@ class PingTaskManagementViewModel(
                         )
                     )
                 }
-            ) { session ->
+            ) { session, _ ->
                 pingTaskRepository.reorderPingTasks(
                     session = session,
-                    weights = reorderedWeights.toMap()
+                    weights = weights
                 )
                 setState { copy(isReordering = false) }
-                loadTasks(refresh = true)
+                reloadTasks()
             }
         }
-    }
-
-    private fun updateLoadedState(
-        clients: List<ManagedClient>,
-        tasks: List<AdminPingTask>
-    ) {
-        setState { copy(tasks = tasks, clients = clients, filteredClients = clients) }
-        applyFilters()
     }
 
     private fun applyFilters() {
@@ -429,52 +408,5 @@ class PingTaskManagementViewModel(
                 filteredClients = filteredClients
             )
         }
-    }
-
-    private suspend fun withServerSession(
-        onError: (Throwable) -> Unit,
-        block: suspend (DashboardSession) -> Unit
-    ) {
-        var server: ServerInstance? = null
-        try {
-            server = serverRepository.getActive()
-                ?: throw Exception(context.getString(R.string.error_no_server_selected))
-            if (server.authType == AuthType.GUEST) {
-                throw IllegalStateException(context.getString(R.string.ping_task_management_guest_unsupported))
-            }
-            block(serverRepository.ensureSession(server))
-        } catch (e: Exception) {
-            if (server != null && handleSessionExpired(server, e)) return
-            onError(e)
-        }
-    }
-
-    private fun handleSessionExpired(server: ServerInstance, error: Throwable): Boolean {
-        if (!error.isSessionAuthError()) return false
-        if (server.authType == AuthType.GUEST) return false
-        setState {
-            copy(
-                isLoading = false,
-                isRefreshing = false,
-                isSaving = false,
-                isReordering = false,
-                error = null
-            )
-        }
-        sendEffect(
-            ManagementEffect.ShowToast(
-                error.message ?: context.getString(R.string.error_no_session)
-            )
-        )
-        if (server.authType == AuthType.PAT) {
-            sendEffect(ManagementEffect.NavigateToServerEdit(server.id))
-        } else {
-            sendEffect(
-                ManagementEffect.NavigateToServerRelogin(
-                    serverId = server.id,
-                )
-            )
-        }
-        return true
     }
 }

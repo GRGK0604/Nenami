@@ -187,7 +187,7 @@ internal fun ChartCard(
                     contentAlignment = Alignment.Center
             ) {
                 Text(
-                        text = stringResource(R.string.node_detail_insufficient_data),
+                        text = stringResource(R.string.node_detail_chart_loading),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

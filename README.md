@@ -81,26 +81,28 @@
 
 ```bash
 # 构建调试版
-sh gradlew assembleDebug
+./gradlew assembleDebug
 
 # 构建发布版
-sh gradlew assembleRelease
+./gradlew assembleRelease
 
 # 运行静态检查
-sh gradlew lintDebug
+./gradlew lintDebug
 ```
 
-调试版和发布版均只打包 `arm64-v8a`，产物位于 `app/build/outputs/apk/`。本地构建发布版时，需将 `KEYSTORE_FILE` 指向签名文件，并设置 `KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
+调试版和发布版均只打包 `arm64-v8a`，产物位于 `app/build/outputs/apk/`。本地构建从仓库根目录的 `update.json` 读取版本号。构建发布版时，需将 `KEYSTORE_FILE` 指向签名文件，并设置 `KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
 
 ### 手动发布
 
 在 GitHub 仓库的 Actions Secrets 中配置 `KEYSTORE_BASE64`（签名文件的 Base64 编码）、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
 
-1. 发布新版本前，同步更新 `app/build.gradle.kts` 和 `update.json` 中的 `versionName`、`versionCode`，递增版本号并填写更新日志。应用通过 `main` 分支的 `update.json` 检查更新。
-2. 进入 **Actions → Build & Release → Run workflow**，选择要发布的分支，填写标签，例如 `v1.1.1`。
-3. 运行成功后，工作流会上传签名 APK 并发布同名的 GitHub Release。示例标签对应的标题为 `v1.1.1`，附件为 `Nenami-v1.1.1-arm64-v8a.apk`。
+1. 进入 **Actions → Build & Release → Run workflow**，选择要发布的分支，填写新标签，例如 `v1.1.2`。
+2. 工作流根据标签生成 APK 版本号，构建并上传签名 APK。示例标签对应的 Release 标题为 `v1.1.2`，附件为 `Nenami-v1.1.2-arm64-v8a.apk`。
+3. 发布成功后，工作流将版本号、Release 页面链接和发布说明写入 `main` 的 `update.json`，仅提交这一份文件。应用通过该文件检查更新。请确保分支规则允许工作流使用内置的 `GITHUB_TOKEN` 写入 `main`。
 
-推送分支或标签不会触发构建。新标签指向本次运行的提交。已有标签若指向其他提交，工作流会在构建前停止。填写标签不会改写应用版本号或 `update.json`。
+标签采用三段数字，允许小写 `v` 前缀，数字不能带前导零。次版本和修订号均为 0 到 999。`versionName` 去掉 `v` 前缀，`versionCode` 按 `主版本 × 1000000 + 次版本 × 1000 + 修订号` 计算，范围为 1 到 2100000000。例如 `v1.1.2` 对应 `1.1.2` 和 `1001002`。
+
+推送分支或标签不会触发构建。新标签指向本次运行的提交。若标签已指向其他提交，或版本未高于 `main` 中的记录，工作流会在构建前停止。若发布期间有人改动了 `main` 的 `update.json`，自动提交会停止并保留远端改动。
 
 ## 技术栈
 

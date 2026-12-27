@@ -29,6 +29,8 @@ class WsTerminalBridge(private val sessionClient: TerminalSessionClient) {
                     sessionClient
             )
 
+    fun isCursorAppMode(): Boolean = session.emulator?.isCursorKeysApplicationMode ?: false
+
     /**
      * 将从 WebSocket 收到的 Binary Frame 写入 TerminalEmulator，并通知 client 重绘。
      *

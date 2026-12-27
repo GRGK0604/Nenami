@@ -1,9 +1,14 @@
+import groovy.json.JsonSlurper
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.ksp)
 }
+
+val updateFile = rootProject.layout.projectDirectory.file("update.json")
+val releaseInfo = JsonSlurper().parseText(providers.fileContents(updateFile).asText.get()) as Map<*, *>
 
 android {
     namespace = "com.sekusarisu.nenami"
@@ -25,8 +30,8 @@ android {
         applicationId = "com.sekusarisu.nenami"
         minSdk = 28
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.1.0"
+        versionCode = releaseInfo["versionCode"] as Int
+        versionName = releaseInfo["versionName"] as String
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -47,8 +52,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
     }

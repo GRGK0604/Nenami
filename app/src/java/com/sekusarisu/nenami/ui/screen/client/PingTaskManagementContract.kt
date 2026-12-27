@@ -10,13 +10,13 @@ import com.sekusarisu.nenami.mvi.UiState
 object PingTaskManagementContract {
 
     data class State(
-        val isLoading: Boolean = false,
+        val isLoading: Boolean = true,
         val isRefreshing: Boolean = false,
         val isSaving: Boolean = false,
         val isReordering: Boolean = false,
         val tasks: List<AdminPingTask> = emptyList(),
         val filteredTasks: List<AdminPingTask> = emptyList(),
-        val clients: List<ManagedClient> = emptyList(),
+        val directory: ClientDirectory? = null,
         val filteredClients: List<ManagedClient> = emptyList(),
         val searchQuery: String = "",
         val selectedType: PingTaskType? = null,
@@ -26,7 +26,9 @@ object PingTaskManagementContract {
         val serverBindingEditor: ServerBindingEditorState? = null,
         val pendingDeleteTask: AdminPingTask? = null,
         val error: String? = null
-    ) : UiState
+    ) : UiState {
+        val clients get() = directory?.clients.orEmpty()
+    }
 
     enum class ContentView {
         TASKS,
@@ -50,9 +52,6 @@ object PingTaskManagementContract {
     }
 
     sealed interface Event : UiEvent {
-        data object EnsureLoaded : Event
-        data object Refresh : Event
-        data object Retry : Event
         data class SearchChanged(val query: String) : Event
         data class ViewChanged(val view: ContentView) : Event
         data class TypeFilterChanged(val type: PingTaskType?) : Event

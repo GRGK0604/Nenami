@@ -50,7 +50,7 @@ class SshTerminalViewModel(
     /** WebSocket ↔ TerminalEmulator 桥接器，向 Screen 暴露 session 供 TerminalView 附加 */
     val terminalBridge = WsTerminalBridge(clientBridge)
 
-    /** 缓存 onSizeChanged 最后报告的终端尺寸，建连后作为首次 resize 发送 */
+    /** 缓存 布局或字号变更后的终端尺寸，建连后作为首次 resize 发送 */
     private var lastCols: Int = 80
     private var lastRows: Int = 24
 
@@ -104,9 +104,7 @@ class SshTerminalViewModel(
             alt -> byteArrayOf(27) + bytes
             else -> bytes
         }
-        screenModelScope.launch {
-            sendQueue.send(terminalInput(modifiedBytes))
-        }
+        sendRawInput(modifiedBytes)
     }
 
     /** 直接将原始字节发送到 WebSocket（不应用 CTRL/ALT 一次性修饰） */
@@ -160,11 +158,12 @@ class SshTerminalViewModel(
         persistSnippets(currentState.snippets.filterNot { it.id == snippetId })
     }
 
-    /** 将终端尺寸变化发送到 WebSocket（由 Screen 层 Modifier.onSizeChanged 触发）
+    /** 将终端尺寸变化发送到 WebSocket
      *
      * 若 WebSocket 尚未建连，仅缓存最新尺寸；建连后立即作为初始 resize 发送。
      */
     fun sendResize(cols: Int, rows: Int) {
+        if (cols == lastCols && rows == lastRows) return
         lastCols = cols
         lastRows = rows
         if (!currentState.isConnected) return
@@ -221,7 +220,7 @@ class SshTerminalViewModel(
         val wsSession = this
         setState { copy(isConnecting = false, isConnected = true) }
 
-        // 建连后立即发送初始 resize（使用 onSizeChanged 已缓存的实际尺寸）
+        // 建连后立即发送初始 resize（使用已缓存的实际尺寸）
         wsSession.send(terminalResize(lastCols, lastRows))
         val senderJob = launch {
             for (frame in sendQueue) wsSession.send(frame)

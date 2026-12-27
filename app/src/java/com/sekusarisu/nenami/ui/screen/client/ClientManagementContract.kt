@@ -1,9 +1,11 @@
 package com.sekusarisu.nenami.ui.screen.client
 
 import com.sekusarisu.nenami.domain.model.ManagedClient
-import com.sekusarisu.nenami.mvi.UiEffect
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
+
+// 每次成功刷新都产生一个新快照，即使服务器列表未变，监测任务也可能已变。
+class ClientDirectory(val serverId: Long, val baseUrl: String, val clients: List<ManagedClient>)
 
 object ClientManagementContract {
 
@@ -11,7 +13,7 @@ object ClientManagementContract {
             val isLoading: Boolean = true,
             val isRefreshing: Boolean = false,
             val isReordering: Boolean = false,
-            val clients: List<ManagedClient> = emptyList(),
+            val directory: ClientDirectory? = null,
             val filteredClients: List<ManagedClient> = emptyList(),
             val searchQuery: String = "",
             val groups: List<String> = emptyList(),
@@ -20,9 +22,10 @@ object ClientManagementContract {
             val isSortMode: Boolean = false,
             val showInstallGuide: Boolean = false,
             val pendingDeleteClient: ManagedClient? = null,
-            val error: String? = null,
-            val serverBaseUrl: String = ""
-    ) : UiState
+            val error: String? = null
+    ) : UiState {
+        val clients get() = directory?.clients.orEmpty()
+    }
 
     sealed interface Event : UiEvent {
         data object Refresh : Event
@@ -38,10 +41,4 @@ object ClientManagementContract {
         data object DismissInstallCommand : Event
         data class CommitReorder(val orderedUuids: List<String>) : Event
     }
-}
-
-sealed interface ManagementEffect : UiEffect {
-    data class ShowToast(val message: String) : ManagementEffect
-    data class NavigateToServerRelogin(val serverId: Long) : ManagementEffect
-    data class NavigateToServerEdit(val serverId: Long) : ManagementEffect
 }

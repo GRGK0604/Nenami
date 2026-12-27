@@ -1,7 +1,6 @@
 package com.sekusarisu.nenami.ui.screen.client
 
 import com.sekusarisu.nenami.domain.model.ManagedClientDraft
-import com.sekusarisu.nenami.mvi.UiEffect
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
 
@@ -27,12 +26,5 @@ object ClientEditContract {
         data class HiddenChanged(val value: Boolean) : Event
         data object Save : Event
         data object Retry : Event
-    }
-
-    sealed interface Effect : UiEffect {
-        data class ShowToast(val message: String) : Effect
-        data object NavigateBack : Effect
-        data class NavigateToServerRelogin(val serverId: Long) : Effect
-        data class NavigateToServerEdit(val serverId: Long) : Effect
     }
 }

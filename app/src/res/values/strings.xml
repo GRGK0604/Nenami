@@ -175,7 +175,7 @@
     <string name="node_detail_load_chart">负载图表</string>
     <string name="node_detail_ping_chart">延迟监控</string>
     <string name="node_detail_no_records">暂无记录数据</string>
-    <string name="node_detail_insufficient_data">数据不足，无法绘图</string>
+    <string name="node_detail_chart_loading">加载中</string>
     <string name="node_detail_loading">正在加载详情…</string>
     <string name="node_detail_not_found">未找到该节点</string>
     <string name="node_detail_load_failed">加载失败: %s</string>
