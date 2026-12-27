@@ -1,136 +1,135 @@
-English | [简体中文](README_zh.md)
-
-# Yanami
-
-![Badge](https://hitscounter.dev/api/hit?url=https%3A%2F%2Fgithub.com%2Ficylian%2FYanami&label=icylian%2FYanami&icon=github&color=%23feb272&message=&style=flat&tz=UTC) 
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/icylian/Yanami)
+# Nenami
 
 <p style="text-align: center;">
-    <img alt="banner" src="assets/banner.png">
+    <img alt="Nenami，采用 Material Design 3 的 Nezha 安卓客户端" src="assets/banner.png">
 </p>
 
-**Yanami** is an Android client for the [Komari](https://github.com/komari-monitor/komari) server monitoring tool, built with the Material Design 3 design language.
-
-> A Material Design 3 Android client for the Komari server monitoring tool.
+**Nenami** 是 [Nezha](https://github.com/nezhahq/nezha) 服务器监控工具的 Android 客户端，采用 Material Design 3 设计语言构建。
 
 ---
 
-## Features
+## 功能特性
 
-- **Multi-Instance Management** — Add, edit, and switch between multiple Komari server instances.
-- **Three Authentication Modes** — Support password, API Key, and guest mode authentication.
-- **Real-Time Node List** — WebSocket real-time push for node status (CPU / RAM / Disk / Network IO).
-- **Node Detail Dashboard** — Load history line charts, Ping latency trends, basic server information.
-- **SSH Terminal** — Full-featured ANSI/VT100 terminal based on termux terminal-view + WebSocket, supporting special key toolbars and font size adjustment.
-- **Home Screen Widget** — Glance widget for node overview, refresh, and update interval configuration.
-- **Tablet Landscape Layout** — Adaptive large-screen layout with NavigationRail, multi-column lists, and split detail panels.
-- **Multi-Language Support** — Chinese (Default), English, Japanese.
-- **Theme System** — Material You dynamic colors (Android 12+) + 6 preset color palettes, supporting dark/light mode and system-following mode.
+- **多实例管理** — 添加、编辑、切换多个 Nezha 服务端实例
+- **三种认证模式** — 支持密码、Nezha PAT 和游客模式认证
+- **实时节点列表** — WebSocket 实时推送节点状态（CPU / RAM / 磁盘 / 网络 IO）
+- **节点详情看板** — 负载历史折线图、Ping 延迟趋势、服务器基础信息
+- **SSH 终端** — 基于 Terminal-view + WebSocket 的全功能 ANSI/VT100 终端，支持特殊按键工具栏与字号调整
+- **平板横屏适配** — 提供 NavigationRail、大屏多列列表和详情双栏布局
+- **界面语言** — 简体中文
+- **主题系统** — Material You 动态取色（Android 12+）+ 6 种预设配色，支持深色/浅色/跟随系统
 
-## Screenshots
+## 截图
+
+部分截图来自早期版本，面板名称和设置项可能与当前 Nezha 客户端不同。
 
 <details>
 
-<summary>Expand</summary>
+<summary>点击展开</summary>
 
-### Instance Management
+### 实例管理
 
 <p style="text-align: center;">
-    <img alt="addserver" src="assets/addserver.png" width="360"> <img alt="serverlist" src="assets/serverlist.png" width="360">
+    <img alt="添加实例" src="assets/addserver.png" width="360"> <img alt="实例列表" src="assets/serverlist.png" width="360">
 </p>
 
-### Day/Light Mode (Phone)
+### 日间/浅色模式（手机）
 
 <p style="text-align: center;">
-    <img alt="nodelist" src="assets/nodelist.png" width="360"> <img alt="nodedetail1" src="assets/nodedetail1.png" width="360">
+    <img alt="手机节点列表" src="assets/nodelist.png" width="360"> <img alt="手机节点详情" src="assets/nodedetail1.png" width="360">
 </p>
 
-### Day/Light Mode (Tablet)
+### 日间/浅色模式（平板）
 
 <p style="text-align: center;">
-    <img alt="nodelisttablet" src="assets/nodelisttablet.png" width="720">
+    <img alt="平板节点列表" src="assets/nodelisttablet.png" width="720">
 </p>
 
 <p style="text-align: center;">
-    <img alt="nodedetail1tablet" src="assets/nodedetail1tablet.png" width="720">
+    <img alt="平板节点详情" src="assets/nodedetail1tablet.png" width="720">
 </p>
 
-### Night/Dark Mode
+### 夜间/深色模式
 
 <p style="text-align: center;">
-    <img alt="nodelistdark" src="assets/nodelistdark.png" width="360"> <img alt="nodedetaildark" src="assets/nodedetaildark.png" width="360">
+    <img alt="深色模式下的节点列表" src="assets/nodelistdark.png" width="360"> <img alt="深色模式下的节点详情" src="assets/nodedetaildark.png" width="360">
 </p>
 
-### Latency Monitoring/SSH Terminal
+### 延迟监测与 SSH 终端
 
 <p style="text-align: center;">
-    <img alt="nodedetail2" src="assets/nodedetail2.png" width="360"> <img alt="nodeterminal" src="assets/nodeterminal.png" width="360">
+    <img alt="延迟监测" src="assets/nodedetail2.png" width="360"> <img alt="SSH 终端" src="assets/nodeterminal.png" width="360">
 </p>
 
-### Snippets
+### 命令片段
 
 <p style="text-align: center;">
-    <img alt="snippetslist" src="assets/snippetslist.png" width="360"> <img alt="addsnippet" src="assets/addsnippet.png" width="360">
-</p>
-
-### Widget
-
-<p style="text-align: center;">
-    <img alt="widget" src="assets/widget.png" width="360"> <img alt="widgetdark" src="assets/widgetdark.png" width="360">
+    <img alt="命令片段列表" src="assets/snippetslist.png" width="360"> <img alt="添加命令片段" src="assets/addsnippet.png" width="360">
 </p>
 
 </details>
 
-## System Requirements
+## 系统要求
 
-| Item | Requirement |
+| 项目 | 要求 |
 |---|---|
-| Android | 9.0 (API 28) and above |
-| Server | Komari 1.1.7 or above |
+| Android | 9.0（API 28）及以上 |
+| 处理器架构 | ARM64（`arm64-v8a`） |
+| 服务端 | 支持本文所列 `/api/v1` 接口的 Nezha 面板 |
 
-## Build
+## 构建
 
 ```bash
-# Debug APK
-./gradlew assembleDebug
+# 构建调试版
+sh gradlew assembleDebug
 
-# Release APK
-./gradlew assembleRelease
+# 构建发布版
+sh gradlew assembleRelease
 
-# Clean and Build
-./gradlew clean assembleDebug
+# 运行静态检查
+sh gradlew lintDebug
 ```
 
-Build outputs are located at `app/build/outputs/apk/`.
+调试版和发布版均只打包 `arm64-v8a`，产物位于 `app/build/outputs/apk/`。本地构建发布版时，需将 `KEYSTORE_FILE` 指向签名文件，并设置 `KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
 
-## Tech Stack
+### 手动发布
 
-| Library | Version | Purpose |
+在 GitHub 仓库的 Actions Secrets 中配置 `KEYSTORE_BASE64`（签名文件的 Base64 编码）、`KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
+
+1. 发布新版本前，同步更新 `app/build.gradle.kts` 和 `update.json` 中的 `versionName`、`versionCode`，递增版本号并填写更新日志。应用通过 `main` 分支的 `update.json` 检查更新。
+2. 进入 **Actions → Build & Release → Run workflow**，选择要发布的分支，填写标签，例如 `v1.1.1`。
+3. 运行成功后，工作流会上传签名 APK 并发布同名的 GitHub Release。示例标签对应的标题为 `v1.1.1`，附件为 `Nenami-v1.1.1-arm64-v8a.apk`。
+
+推送分支或标签不会触发构建。新标签指向本次运行的提交。已有标签若指向其他提交，工作流会在构建前停止。填写标签不会改写应用版本号或 `update.json`。
+
+## 技术栈
+
+| 库 | 版本 | 用途 |
 |---|---|---|
-| Kotlin | 2.3.10 | Main language |
-| Jetpack Compose BOM | 2026.02.01 | UI Framework |
-| MD3 | — | Design System |
-| Voyager | 1.1.0-beta03 | Navigation + ScreenModel |
-| Koin | 4.1.1 | Dependency Injection |
-| Ktor | 3.4.1 | HTTP Client + WebSocket |
-| Room | 2.8.4 | Local Database (Encrypted credential storage) |
-| Vico | 3.0.3 | Charts (Compose M3) |
-| termux terminal-view | 0.119.0-beta.3 | Terminal ANSI/VT100 Rendering |
-| DataStore Preferences | 1.2.0 | User Preferences Persistence |
+| Kotlin | 2.3.10 | 主语言 |
+| Jetpack Compose BOM | 2026.02.01 | UI 框架 |
+| MD3 | — | 设计系统 |
+| Voyager | 1.1.0-beta03 | 导航 + ScreenModel |
+| Koin | 4.1.1 | 依赖注入 |
+| Ktor | 3.4.1 | HTTP 客户端 + WebSocket |
+| Room | 2.8.4 | 本地数据库（加密凭据存储） |
+| Vico | 3.0.3 | 图表（Compose M3） |
+| termux terminal-view | 0.119.0-beta.3 | 终端 ANSI/VT100 渲染 |
+| DataStore Preferences | 1.2.0 | 用户偏好持久化 |
 
-## Architecture
+## 架构
 
-Adopts the **MVI (Model-View-Intent)** pattern with an adaptive root shell:
+主源码目录为 `app/src/`。Kotlin 代码位于 [java/com/sekusarisu/nenami](app/src/java/com/sekusarisu/nenami/)，界面资源位于 [res](app/src/res/)，应用入口和权限声明见 [AndroidManifest.xml](app/src/AndroidManifest.xml)。
 
-```
-UI Layer      MainActivity Root Shell + Voyager Screen + Compose UI + MviViewModel<State, Event, Effect>
-Domain Layer  Repository Interface + Domain Model (Node, ServerInstance …)
-Data Layer    Repository Implementation, Ktor, Room, DataStore
-```
+应用采用 **MVI（模型、视图、意图）** 模式，按职责分为三层。
 
-Each page follows the **Contract Pattern**, describing the complete MVI contract of the page with nested `State` / `Event` / `Effect`.
+- **界面层** 使用 Compose 绘制页面，Voyager 负责导航。
+- **领域层** 定义数据仓库接口，以及 `Node`、`ServerInstance` 等领域模型。
+- **数据层** 实现数据仓库，使用 Ktor 访问面板，使用 Room 和 DataStore 保存本地数据。
 
-### Navigation Flow
+每个页面遵循 **Contract 模式**，以嵌套的 `State` / `Event` / `Effect` 描述该页面的完整 MVI 契约。
+
+### 导航流
 
 ```
 ServerListScreen → AddServerScreen
@@ -138,23 +137,31 @@ ServerListScreen → AddServerScreen
                  → SettingsHubScreen → SettingsScreen / AboutScreen
 ```
 
-### Authentication & Network
+### 认证与网络
 
-- **PASSWORD** — Obtain `session_token` via `POST /api/login` (supports 2FA).
-- **API_KEY** — Use `Authorization: Bearer <api-key>` directly, without login flow.
-- **GUEST** — No authentication header; monitor APIs and WebSocket data remain available, but SSH terminal is disabled.
-- Credentials and session data are encrypted with AES/GCM and stored in Room, automatically restored on startup.
-- WebSocket (`wss://host/api/rpc2`) always requires the `Origin` header.
-- `SessionCookieInterceptor` / network layer automatically inject Cookie, Bearer token, or skip auth headers according to `authType`.
+填写面板根地址（例如 `https://nezha.example.com`），保留反向代理的路径前缀，不要附加 `/dashboard/` 或 `/api/v1`。反向代理需要支持 WebSocket 升级。
 
-### Adaptive Layout
+- **账号密码**通过 `POST /api/v1/login` 获取 JWT。应用通过 `GET /api/v1/profile` 恢复会话，写操作会附带配对的 CSRF Cookie 和请求头。此接口没有单独的两步验证码字段。
+- **个人访问令牌（PAT）**填写以 `nzp_` 开头的令牌。查看节点需要 `nezha:inventory:read`，历史负载、延迟与终端分别需要 `nezha:server:read`、`nezha:service:read` 和 `nezha:server:exec`。管理操作需要对应的写入或删除权限。
+- **游客**只能访问面板公开的内容。开启强制认证时请改用密码或 PAT。
 
-- Phone / narrow width: standard Voyager stack navigation.
-- Tablet landscape: root-level `NavigationRail` + content pane.
-- Node and server lists switch to multi-column card layouts on wide landscape screens.
-- Node detail charts and info cards use split wide-screen layouts.
-- Form and settings pages use centered constrained-width content on large screens.
+Nenami 使用独立的应用 ID `com.sekusarisu.nenami`，可与旧版并存。旧版的面板和登录凭据不会自动迁移。请重新添加面板，或导入版本 2 的 Nezha 配置备份。JSON 备份可能包含明文密码或 PAT，不包含 JWT，请妥善保管。
 
-## License
+### 数据与功能范围
 
-This project is licensed under the [MIT License](LICENSE).
+- 节点列表和详情页使用 `/api/v1/ws/server`。在线状态按面板时间与最后上报时间的 30 秒窗口计算。节点可同时属于多个分组。
+- 实时图表从收到的状态帧开始积累。历史负载需要面板启用 TSDB。1、6、24 小时图表按面板时间截取一天的指标和延迟。延迟数据是 ICMP、TCP 的分桶均值，接口未提供逐包丢包率。
+- 新服务器由 Nezha Agent 首次连接时注册。新增和安装入口会引导到当前面板获取安装命令。分组成员关系在面板维护，按组绑定的监测任务会保留动态关联。
+- 支持编辑服务器名称、备注、公开备注、显示顺序和访客可见性，以及管理 HTTP、ICMP 和 TCP 监测。面板没有独立的计费、续费、到期日、标签或单机流量限额编辑字段。批量排序逐项保存，若中途失败请刷新查看实际顺序。
+
+### 自适配布局
+
+- 手机/窄屏：保持标准 Voyager 栈式导航
+- 平板横屏：使用根级 `NavigationRail` + 内容区布局
+- 节点列表和服务器列表在大屏横屏下切换为多列卡片布局
+- 节点详情页在大屏横屏下使用图表双列和信息双栏布局
+- 表单页和设置页在大屏横屏下使用居中限宽或左右分区布局
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)，同一文件中也列出了第三方许可声明。

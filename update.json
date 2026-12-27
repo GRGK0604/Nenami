@@ -1,6 +1,6 @@
 {
     "versionCode": 9,
     "versionName": "1.1.0",
-    "downloadUrl": "https://github.com/icylian/Yanami/releases/latest",
+    "downloadUrl": "https://github.com/GRGK0604/Nenami/releases/latest",
     "changelog": "新增配置备份导入导出；对接管理后台的节点管理、延迟监测管理功能；优化架构和性能。"
 }
