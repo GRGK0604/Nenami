@@ -47,7 +47,7 @@ import java.time.ZoneId
 internal fun PingTaskChart(
         task: PingTask,
         values: List<Double>,
-        times: List<String>,
+        timestamps: List<Long>,
         chartAnimationEnabled: Boolean = true
 ) {
     Column {
@@ -78,13 +78,7 @@ internal fun PingTaskChart(
         val yAxisFormatter = remember {
             CartesianValueFormatter { _, value, _ -> "%.0fms".format(value) }
         }
-        val xAxisFormatter =
-                remember(times) {
-                    CartesianValueFormatter { _, value, _ ->
-                        val index = value.toInt().coerceIn(0, times.size - 1)
-                        if (index in times.indices) parseTimeLabel(times[index]) else ""
-                    }
-                }
+        val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
 
         val pingLine = rememberThemedLine(MaterialTheme.colorScheme.tertiary)
         CartesianChartHost(
@@ -94,19 +88,12 @@ internal fun PingTaskChart(
                                         LineCartesianLayer.LineProvider.series(pingLine)
                                 ),
                                 startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                bottomAxis =
-                                        HorizontalAxis.rememberBottom(
-                                                valueFormatter = xAxisFormatter
-                                        )
+                                bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
                         ),
                 modelProducer = modelProducer,
                 modifier = Modifier.fillMaxWidth().height(140.dp),
                 scrollState = rememberVicoScrollState(scrollEnabled = false),
-                zoomState =
-                        rememberVicoZoomState(
-                                zoomEnabled = false,
-                                initialZoom = Zoom.Content
-                        ),
+                zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
                 animationSpec =
                         if (chartAnimationEnabled) {
                             tween(durationMillis = 300, easing = LinearEasing)
@@ -116,15 +103,16 @@ internal fun PingTaskChart(
     }
 }
 
-private fun parseTimeLabel(isoTime: String): String {
-    return try {
-        val instant = Instant.parse(isoTime)
-        val localTime = instant.atZone(ZoneId.systemDefault()).toLocalTime()
-        "%02d:%02d".format(localTime.hour, localTime.minute)
-    } catch (_: Exception) {
-        ""
-    }
-}
+@Composable
+private fun rememberTimeAxisFormatter(timestamps: List<Long>): CartesianValueFormatter =
+        remember(timestamps) {
+            CartesianValueFormatter { _, value, _ ->
+                if (timestamps.isEmpty()) return@CartesianValueFormatter ""
+                val index = value.toInt().coerceIn(timestamps.indices)
+                val localTime = Instant.ofEpochMilli(timestamps[index]).atZone(ZoneId.systemDefault())
+                "%02d:%02d".format(localTime.hour, localTime.minute)
+            }
+        }
 
 private fun formatChartSpeed(bytesPerSec: Double): String {
     return when {
@@ -139,7 +127,7 @@ private fun formatChartSpeed(bytesPerSec: Double): String {
 internal fun ChartCard(
         title: String,
         data: List<Double>,
-        times: List<String>,
+        timestamps: List<Long>,
         color: Color,
         suffix: String,
         chartAnimationEnabled: Boolean = true
@@ -172,13 +160,7 @@ internal fun ChartCard(
                     remember(suffix) {
                         CartesianValueFormatter { _, value, _ -> "%.0f".format(value) + suffix }
                     }
-            val xAxisFormatter =
-                    remember(times) {
-                        CartesianValueFormatter { _, value, _ ->
-                            val index = value.toInt().coerceIn(0, times.size - 1)
-                            if (index in times.indices) parseTimeLabel(times[index]) else ""
-                        }
-                    }
+            val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
 
             CartesianChartHost(
                     chart =
@@ -187,19 +169,12 @@ internal fun ChartCard(
                                             LineCartesianLayer.LineProvider.series(themedLine)
                                     ),
                                     startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                    bottomAxis =
-                                            HorizontalAxis.rememberBottom(
-                                                    valueFormatter = xAxisFormatter
-                                            )
+                                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
                             ),
                     modelProducer = modelProducer,
                     modifier = Modifier.fillMaxWidth().height(160.dp),
                     scrollState = rememberVicoScrollState(scrollEnabled = false),
-                    zoomState =
-                            rememberVicoZoomState(
-                                    zoomEnabled = false,
-                                    initialZoom = Zoom.Content
-                            ),
+                    zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
                     animationSpec =
                             if (chartAnimationEnabled) {
                                 tween(durationMillis = 300, easing = LinearEasing)
@@ -226,7 +201,7 @@ internal fun ConnectionChartCard(
         title: String,
         tcpData: List<Int>,
         udpData: List<Int>,
-        times: List<String>,
+        timestamps: List<Long>,
         suffix: String,
         chartAnimationEnabled: Boolean = true
 ) {
@@ -275,13 +250,7 @@ internal fun ConnectionChartCard(
                     remember(suffix) {
                         CartesianValueFormatter { _, value, _ -> "%.0f".format(value) + suffix }
                     }
-            val xAxisFormatter =
-                    remember(times) {
-                        CartesianValueFormatter { _, value, _ ->
-                            val index = value.toInt().coerceIn(0, times.size - 1)
-                            if (index in times.indices) parseTimeLabel(times[index]) else ""
-                        }
-                    }
+            val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
 
             CartesianChartHost(
                     chart =
@@ -290,19 +259,12 @@ internal fun ConnectionChartCard(
                                             LineCartesianLayer.LineProvider.series(tcpLine, udpLine)
                                     ),
                                     startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                    bottomAxis =
-                                            HorizontalAxis.rememberBottom(
-                                                    valueFormatter = xAxisFormatter
-                                            )
+                                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
                             ),
                     modelProducer = modelProducer,
                     modifier = Modifier.fillMaxWidth().height(160.dp),
                     scrollState = rememberVicoScrollState(scrollEnabled = false),
-                    zoomState =
-                            rememberVicoZoomState(
-                                    zoomEnabled = false,
-                                    initialZoom = Zoom.Content
-                            ),
+                    zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
                     animationSpec =
                             if (chartAnimationEnabled) {
                                 tween(durationMillis = 300, easing = LinearEasing)
@@ -318,7 +280,7 @@ internal fun NetworkChartCard(
         title: String,
         netInData: List<Double>,
         netOutData: List<Double>,
-        times: List<String>,
+        timestamps: List<Long>,
         chartAnimationEnabled: Boolean = true
 ) {
     val upLine = rememberThemedLine(MaterialTheme.colorScheme.primary)
@@ -365,13 +327,7 @@ internal fun NetworkChartCard(
             val yAxisFormatter = remember {
                 CartesianValueFormatter { _, value, _ -> formatChartSpeed(value) }
             }
-            val xAxisFormatter =
-                    remember(times) {
-                        CartesianValueFormatter { _, value, _ ->
-                            val index = value.toInt().coerceIn(0, times.size - 1)
-                            if (index in times.indices) parseTimeLabel(times[index]) else ""
-                        }
-                    }
+            val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
 
             CartesianChartHost(
                     chart =
@@ -380,19 +336,12 @@ internal fun NetworkChartCard(
                                             LineCartesianLayer.LineProvider.series(upLine, downLine)
                                     ),
                                     startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                    bottomAxis =
-                                            HorizontalAxis.rememberBottom(
-                                                    valueFormatter = xAxisFormatter
-                                            )
+                                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
                             ),
                     modelProducer = modelProducer,
                     modifier = Modifier.fillMaxWidth().height(160.dp),
                     scrollState = rememberVicoScrollState(scrollEnabled = false),
-                    zoomState =
-                            rememberVicoZoomState(
-                                    zoomEnabled = false,
-                                    initialZoom = Zoom.Content
-                            ),
+                    zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
                     animationSpec =
                             if (chartAnimationEnabled) {
                                 tween(durationMillis = 300, easing = LinearEasing)

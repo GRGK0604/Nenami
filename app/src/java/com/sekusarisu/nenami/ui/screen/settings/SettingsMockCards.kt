@@ -29,16 +29,11 @@ private val settingsPreviewNodes =
                         os = "Ubuntu 24.04 LTS",
                         cpuName = "AMD EPYC 7B12",
                         cpuCores = 4,
-                        weight = 1,
                         load1 = 0.56,
                         load5 = 0.42,
                         load15 = 0.33,
-                        kernelVersion = "6.8.0",
                         virtualization = "KVM",
-                        arch = "amd64",
-                        trafficLimit = 1024L * 1024 * 1024 * 1024,
-                        trafficLimitType = "sum",
-                        expiredAt = "2026-05-10T12:00:00"
+                        arch = "amd64"
                 ),
                 Node(
                         uuid = "settings-sg-2",
@@ -61,16 +56,11 @@ private val settingsPreviewNodes =
                         os = "Debian 12",
                         cpuName = "Intel Xeon Platinum",
                         cpuCores = 2,
-                        weight = 2,
                         load1 = 0.21,
                         load5 = 0.16,
                         load15 = 0.09,
-                        kernelVersion = "6.1.0",
                         virtualization = "KVM",
-                        arch = "amd64",
-                        trafficLimit = 0,
-                        trafficLimitType = "sum",
-                        expiredAt = null
+                        arch = "amd64"
                 ),
                 Node(
                         uuid = "settings-us-3",
@@ -93,16 +83,11 @@ private val settingsPreviewNodes =
                         os = "Ubuntu 22.04 LTS",
                         cpuName = "AMD EPYC",
                         cpuCores = 4,
-                        weight = 3,
                         load1 = 0.0,
                         load5 = 0.0,
                         load15 = 0.0,
-                        kernelVersion = "6.5.0",
                         virtualization = "KVM",
-                        arch = "amd64",
-                        trafficLimit = 0,
-                        trafficLimitType = "sum",
-                        expiredAt = null
+                        arch = "amd64"
                 )
         )
 

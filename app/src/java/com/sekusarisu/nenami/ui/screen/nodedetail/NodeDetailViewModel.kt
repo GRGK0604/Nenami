@@ -8,7 +8,6 @@ import com.sekusarisu.nenami.domain.repository.NodeRepository
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
 import com.sekusarisu.nenami.ui.screen.isSessionAuthError
-import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -100,11 +99,10 @@ class NodeDetailViewModel(
     }
 
     private fun appendSample(node: Node) {
-        val time = Instant.ofEpochMilli(now).toString()
-        if (realtime.lastOrNull()?.time == time) return
+        if (realtime.lastOrNull()?.timeMillis == now) return
         if (realtime.size == 120) realtime.removeFirst()
         realtime.addLast(LoadRecord(
-            time = time,
+            timeMillis = now,
             cpu = node.cpuUsage,
             ramPercent = if (node.memTotal > 0) node.memUsed * 100.0 / node.memTotal else 0.0,
             netIn = node.netIn,
@@ -144,7 +142,7 @@ class NodeDetailViewModel(
             try {
                 val history = nodeRepository.pingHistory(connection, uuid, now, hours)
                 val charts = history.records.groupBy { it.taskId }.mapValues { (_, points) ->
-                    NodeDetailContract.PingChartData(points.map { it.value }, points.map { it.time })
+                    NodeDetailContract.PingChartData(points.map { it.value }, points.map { it.timeMillis })
                 }
                 setState { copy(pingTasks = history.tasks, pingChartByTaskId = charts, isPingRecordsLoading = false) }
             } catch (e: CancellationException) {
@@ -162,7 +160,7 @@ class NodeDetailViewModel(
     }
 
     private fun List<LoadRecord>.chart() = NodeDetailContract.LoadChartData(
-        timeLabels = map { it.time },
+        timestamps = map { it.timeMillis },
         cpuSeries = map { it.cpu },
         ramSeries = map { it.ramPercent },
         netInSeries = map { it.netIn.toDouble() },

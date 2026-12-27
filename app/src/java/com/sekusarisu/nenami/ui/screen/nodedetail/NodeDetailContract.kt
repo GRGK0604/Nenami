@@ -11,7 +11,7 @@ import com.sekusarisu.nenami.mvi.UiState
 object NodeDetailContract {
 
     data class LoadChartData(
-            val timeLabels: List<String> = emptyList(),
+            val timestamps: List<Long> = emptyList(),
             val cpuSeries: List<Double> = emptyList(),
             val ramSeries: List<Double> = emptyList(),
             val netInSeries: List<Double> = emptyList(),
@@ -23,7 +23,7 @@ object NodeDetailContract {
 
     data class PingChartData(
             val values: List<Double> = emptyList(),
-            val times: List<String> = emptyList()
+            val timestamps: List<Long> = emptyList()
     )
 
     data class State(

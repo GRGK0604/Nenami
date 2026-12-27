@@ -78,9 +78,6 @@
     <string name="node_upload">上行</string>
     <string name="node_download">下行</string>
     <string name="node_uptime">运行时长</string>
-    <string name="node_expiry_badge_expired">已到期</string>
-    <string name="node_expiry_badge_long_term">长期</string>
-    <string name="node_expiry_badge_remaining">%1$s</string>
     <string name="node_expand">展开</string>
     <string name="node_collapse">收起</string>
     <string name="node_net_speed">实时速度</string>
@@ -162,7 +159,6 @@
     <!-- 节点详情 -->
     <string name="node_detail_title">节点详情</string>
     <string name="node_detail_os">操作系统</string>
-    <string name="node_detail_kernel">内核版本</string>
     <string name="node_detail_platform">平台 / 架构</string>
     <string name="node_detail_cpu">处理器</string>
     <string name="node_detail_cores">核心</string>
@@ -172,7 +168,6 @@
     <string name="node_detail_disk">磁盘</string>
     <string name="node_detail_net_speed">网络速度</string>
     <string name="node_detail_net_traffic">总流量</string>
-    <string name="node_detail_traffic_limit">流量阈值</string>
     <string name="node_detail_connections">连接</string>
     <string name="node_detail_process">进程</string>
     <string name="node_detail_load">负载</string>

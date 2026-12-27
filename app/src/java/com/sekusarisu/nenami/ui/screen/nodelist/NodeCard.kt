@@ -29,9 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.Node
-import com.sekusarisu.nenami.domain.model.calculateExpiryStatus
-import com.sekusarisu.nenami.domain.model.calculateTrafficLimitUsage
-import com.sekusarisu.nenami.ui.screen.ExpiryBadge
 
 @Composable
 fun NodeCard(node: Node, onClick: () -> Unit, isExpanded: Boolean, modifier: Modifier = Modifier) {
@@ -41,7 +38,6 @@ fun NodeCard(node: Node, onClick: () -> Unit, isExpanded: Boolean, modifier: Mod
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            val expiryStatus = node.calculateExpiryStatus()
             Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -64,10 +60,6 @@ fun NodeCard(node: Node, onClick: () -> Unit, isExpanded: Boolean, modifier: Mod
                     UptimeBadge(uptime = node.uptime)
                     Spacer(modifier = Modifier.width(6.dp))
                 }
-                if (expiryStatus != null) {
-                    ExpiryBadge(expiryStatus = expiryStatus)
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
                 StatusBadge(isOnline = node.isOnline)
             }
 
@@ -80,105 +72,105 @@ fun NodeCard(node: Node, onClick: () -> Unit, isExpanded: Boolean, modifier: Mod
             ) {
                 Column {
                     Spacer(modifier = Modifier.height(12.dp))
-
-                    val memPercent =
-                            if (node.memTotal > 0) {
-                                node.memUsed.toDouble() / node.memTotal * 100
-                            } else {
-                                0.0
-                            }
-                    val diskPercent =
-                            if (node.diskTotal > 0) {
-                                node.diskUsed.toDouble() / node.diskTotal * 100
-                            } else {
-                                0.0
-                            }
-                    val trafficLimitUsage = node.calculateTrafficLimitUsage()
-
-                    Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.Top
-                    ) {
-                        CircularUsageIndicator(
-                                label = stringResource(R.string.node_detail_cpu),
-                                percent = node.cpuUsage,
-                                detail = "${node.cpuCores} ${stringResource(R.string.node_detail_cores)}",
-                                progressColor = getUsageColor(node.cpuUsage)
-                        )
-                        CircularUsageIndicator(
-                                label = stringResource(R.string.node_detail_ram),
-                                percent = memPercent,
-                                detail = formatBytes(node.memTotal),
-                                progressColor = getUsageColor(memPercent)
-                        )
-                        CircularUsageIndicator(
-                                label = stringResource(R.string.node_detail_disk),
-                                percent = diskPercent,
-                                detail = formatBytes(node.diskTotal),
-                                progressColor = getUsageColor(diskPercent)
-                        )
-                        if (trafficLimitUsage != null) {
-                            TrafficLimitMiniIndicator(
-                                    usage = trafficLimitUsage,
-                                    modifier = Modifier.align(Alignment.Bottom)
-                            )
-                        }
-                    }
-
+                    NodeUsageIndicators(node)
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                    Icons.Default.ArrowUpward,
-                                    contentDescription = stringResource(R.string.node_upload),
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                    text = formatSpeed(node.netOut),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                    Icons.Default.ArrowDownward,
-                                    contentDescription = stringResource(R.string.node_download),
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.secondary
-                            )
-                            Text(
-                                    text = formatSpeed(node.netIn),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                        text = "↑ ${formatBytes(node.netTotalUp)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                        text = "↓ ${formatBytes(node.netTotalDown)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+                    NodeNetworkStats(node)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NodeUsageIndicators(node: Node) {
+    val memPercent =
+            if (node.memTotal > 0) {
+                node.memUsed.toDouble() / node.memTotal * 100
+            } else {
+                0.0
+            }
+    val diskPercent =
+            if (node.diskTotal > 0) {
+                node.diskUsed.toDouble() / node.diskTotal * 100
+            } else {
+                0.0
+            }
+
+    Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Top
+    ) {
+        CircularUsageIndicator(
+                label = stringResource(R.string.node_detail_cpu),
+                percent = node.cpuUsage,
+                detail = "${node.cpuCores} ${stringResource(R.string.node_detail_cores)}",
+                progressColor = getUsageColor(node.cpuUsage)
+        )
+        CircularUsageIndicator(
+                label = stringResource(R.string.node_detail_ram),
+                percent = memPercent,
+                detail = formatBytes(node.memTotal),
+                progressColor = getUsageColor(memPercent)
+        )
+        CircularUsageIndicator(
+                label = stringResource(R.string.node_detail_disk),
+                percent = diskPercent,
+                detail = formatBytes(node.diskTotal),
+                progressColor = getUsageColor(diskPercent)
+        )
+    }
+}
+
+@Composable
+private fun NodeNetworkStats(node: Node) {
+    Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                    Icons.Default.ArrowUpward,
+                    contentDescription = stringResource(R.string.node_upload),
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                    text = formatSpeed(node.netOut),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                    Icons.Default.ArrowDownward,
+                    contentDescription = stringResource(R.string.node_download),
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.secondary
+            )
+            Text(
+                    text = formatSpeed(node.netIn),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                        text = "↑ ${formatBytes(node.netTotalUp)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                        text = "↓ ${formatBytes(node.netTotalDown)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

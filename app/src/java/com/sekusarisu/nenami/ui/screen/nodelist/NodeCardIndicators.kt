@@ -35,11 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.domain.model.TrafficLimitUsage
-import com.sekusarisu.nenami.ui.traffic.formatTrafficLimitPercent
-import com.sekusarisu.nenami.ui.traffic.formatTrafficLimitTypeLabel
 
 @Composable
 internal fun CircularUsageIndicator(
@@ -214,77 +210,5 @@ fun formatUptime(seconds: Long): String {
         days > 0 -> "${days}d ${hours}h"
         hours > 0 -> "${hours}h ${mins}m"
         else -> "${mins}m"
-    }
-}
-
-@Composable
-internal fun TrafficLimitMiniIndicator(
-        usage: TrafficLimitUsage,
-        modifier: Modifier = Modifier
-) {
-    val progressColor = getUsageColor(usage.usagePercent)
-    val animatedSweep by animateFloatAsState(
-            targetValue = (usage.usagePercent / 100.0 * 360.0).toFloat().coerceIn(0f, 360f),
-            animationSpec = tween(durationMillis = 600),
-            label = "trafficLimitSweep"
-    )
-
-    Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom,
-            modifier = modifier
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp)) {
-            val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            Canvas(modifier = Modifier.size(42.dp)) {
-                val stroke = 4.dp.toPx()
-                val arcSize = size.width - stroke
-                val topLeft = Offset(stroke / 2f, stroke / 2f)
-                drawArc(
-                        color = trackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = Size(arcSize, arcSize),
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-                drawArc(
-                        color = progressColor,
-                        startAngle = -90f,
-                        sweepAngle = animatedSweep,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = Size(arcSize, arcSize),
-                        style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                        text = formatTrafficLimitTypeLabel(usage.type),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp),
-                        lineHeight = 8.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                )
-                Text(
-                        text = formatTrafficLimitPercent(usage.usagePercent),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        lineHeight = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = progressColor,
-                        maxLines = 1
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-                text = formatBytes(usage.limit),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-        )
     }
 }

@@ -63,7 +63,6 @@ internal fun ServerFrame.snapshot(groups: Map<ULong, Map<ULong, String>>): NodeS
             os = host.os,
             cpuName = host.cpu.joinToString { it.replace(coreSuffix, "") },
             cpuCores = host.cpu.sumOf { coreSuffix.find(it)?.groupValues?.get(1)?.toIntOrNull() ?: 0 },
-            weight = server.displayIndex,
             load1 = state.load1, load5 = state.load5, load15 = state.load15,
             virtualization = host.virtualization,
             arch = host.arch,
@@ -135,7 +134,7 @@ internal fun mergeMetrics(
     return timestamps.sorted().map { ts ->
         fun point(name: String) = values.getValue(name).getValue(ts)
         LoadRecord(
-            time = Instant.ofEpochMilli(ts).toString(),
+            timeMillis = ts,
             cpu = point("cpu"),
             ramPercent = point("memory") * 100 / memTotal,
             netIn = point("net_in_speed").toLong(),
@@ -158,7 +157,7 @@ internal fun pingRecords(series: List<ServiceSeries>, now: Long, hours: Int): Pi
         val latest = points.lastOrNull()?.second ?: continue
         tasks.add(PingTask(id, service.monitorName, latest))
         for ((time, value) in points) {
-            records.add(PingRecord(id, Instant.ofEpochMilli(time).toString(), value))
+            records.add(PingRecord(id, time, value))
         }
     }
     return PingHistory(tasks, records)

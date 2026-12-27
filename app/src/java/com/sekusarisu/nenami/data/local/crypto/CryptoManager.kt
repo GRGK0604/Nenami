@@ -9,14 +9,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * API Key 加密管理器
- *
- * 使用 Android KeyStore + AES/GCM 对 API Key 进行加密存储。
- * - 密钥永驻 KeyStore 中，应用卸载后密钥自动销毁
- * - GCM 模式提供认证加密，防止篡改
- * - IV 与密文一起存储（Base64 编码）
- */
+/** Nezha 登录凭据的密钥保存在 Android KeyStore 中，数据库只保存 Base64 编码的 IV 和密文。 */
 class CryptoManager {
 
     companion object {
@@ -27,12 +20,6 @@ class CryptoManager {
         private const val IV_SEPARATOR = ":"
     }
 
-    /**
-     * 加密明文 API Key
-     *
-     * @param plainText 明文 API Key
-     * @return Base64 编码的 "IV:密文" 字符串
-     */
     fun encrypt(plainText: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
@@ -46,12 +33,6 @@ class CryptoManager {
         return "$ivBase64$IV_SEPARATOR$cipherBase64"
     }
 
-    /**
-     * 解密已加密的 API Key
-     *
-     * @param cipherText Base64 编码的 "IV:密文" 字符串
-     * @return 明文 API Key
-     */
     fun decrypt(cipherText: String): String {
         val parts = cipherText.split(IV_SEPARATOR, limit = 2)
         require(parts.size == 2) { "加密数据格式无效" }

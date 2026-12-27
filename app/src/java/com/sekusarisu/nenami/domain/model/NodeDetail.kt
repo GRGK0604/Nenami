@@ -1,7 +1,7 @@
 package com.sekusarisu.nenami.domain.model
 
 data class LoadRecord(
-        val time: String, // ISO 8601
+        val timeMillis: Long,
         val cpu: Double, // %
         val ramPercent: Double, // 已用/总量 百分比
         val netIn: Long, // bytes/s
@@ -13,7 +13,7 @@ data class LoadRecord(
 
 data class PingRecord(
         val taskId: String,
-        val time: String, // ISO 8601
+        val timeMillis: Long,
         val value: Double // ms
 )
 
