@@ -31,14 +31,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.soundClick
 
 @Composable
 internal fun NodeDetailContent(
         state: NodeDetailContract.State,
         chartAnimationEnabled: Boolean,
-        isTabletLandscape: Boolean,
         onLoadHoursChanged: (Int) -> Unit,
         onPingHoursChanged: (Int) -> Unit
 ) {
@@ -51,113 +49,109 @@ internal fun NodeDetailContent(
             }
     val loadIsLoading = state.selectedLoadHours != 0 && state.isLoadRecordsLoading
 
-    AdaptiveContentPane(maxWidth = if (isTabletLandscape) 1440.dp else 920.dp) {
-        LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item { Spacer(modifier = Modifier.height(4.dp)) }
-            item { ServerInfoCard(node) }
-            item {
-                ChartSectionHeader(
-                        title = stringResource(R.string.node_detail_load_chart),
-                        selectedHours = state.selectedLoadHours,
-                        onHoursChanged = onLoadHoursChanged,
-                        showRealtime = true
+    LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item { Spacer(modifier = Modifier.height(4.dp)) }
+        item { ServerInfoCard(node) }
+        item {
+            ChartSectionHeader(
+                    title = stringResource(R.string.node_detail_load_chart),
+                    selectedHours = state.selectedLoadHours,
+                    onHoursChanged = onLoadHoursChanged,
+                    showRealtime = true
+            )
+        }
+
+        when {
+            loadIsLoading -> item { ChartLoading() }
+            loadChartData.timestamps.isEmpty() -> item {
+                ChartMessage(
+                        if (state.selectedLoadHours == 0) R.string.node_detail_loading
+                        else R.string.node_detail_no_records
                 )
             }
+            else -> loadCharts(loadChartData, chartAnimationEnabled)
+        }
 
-            when {
-                loadIsLoading -> item { ChartLoading() }
-                loadChartData.timestamps.isEmpty() -> item {
-                    ChartMessage(
-                            if (state.selectedLoadHours == 0) R.string.node_detail_loading
-                            else R.string.node_detail_no_records
-                    )
-                }
-                else -> loadCharts(loadChartData, isTabletLandscape, chartAnimationEnabled)
-            }
+        item {
+            ChartSectionHeader(
+                    title = stringResource(R.string.node_detail_ping_chart),
+                    selectedHours = state.selectedPingHours,
+                    onHoursChanged = onPingHoursChanged
+            )
+        }
 
-            item {
-                ChartSectionHeader(
-                        title = stringResource(R.string.node_detail_ping_chart),
-                        selectedHours = state.selectedPingHours,
-                        onHoursChanged = onPingHoursChanged
-                )
-            }
-
-            when {
-                state.isPingRecordsLoading -> item { ChartLoading() }
-                state.pingTasks.isEmpty() -> item { ChartMessage(R.string.node_detail_no_records) }
-                else -> state.pingTasks.forEach { task ->
-                    item(key = "ping_${task.id}") {
-                        val records = state.pingChartByTaskId[task.id]
-                        if (records == null || records.values.isEmpty()) {
-                            ChartMessage(R.string.node_detail_no_records)
-                        } else {
-                            ChartSectionSurface {
-                                PingTaskChart(task, records.values, records.timestamps, chartAnimationEnabled)
-                            }
+        when {
+            state.isPingRecordsLoading -> item { ChartLoading() }
+            state.pingTasks.isEmpty() -> item { ChartMessage(R.string.node_detail_no_records) }
+            else -> state.pingTasks.forEach { task ->
+                item(key = "ping_${task.id}") {
+                    val records = state.pingChartByTaskId[task.id]
+                    if (records == null || records.values.isEmpty()) {
+                        ChartMessage(R.string.node_detail_no_records)
+                    } else {
+                        ChartSectionSurface {
+                            PingTaskChart(task, records.values, records.timestamps, chartAnimationEnabled)
                         }
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+
+        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
-private fun LazyListScope.loadCharts(
-        data: NodeDetailContract.LoadChartData,
-        wide: Boolean,
-        animated: Boolean
-) {
-    chartPair(
-            wide,
-            first = {
-                ChartCard(
-                        title = stringResource(R.string.node_detail_cpu_usage),
-                        data = data.cpuSeries,
-                        timestamps = data.timestamps,
-                        color = MaterialTheme.colorScheme.primary,
-                        suffix = "%",
-                        chartAnimationEnabled = animated
-                )
-            },
-            second = {
-                ChartCard(
-                        title = stringResource(R.string.node_detail_ram),
-                        data = data.ramSeries,
-                        timestamps = data.timestamps,
-                        color = MaterialTheme.colorScheme.primary,
-                        suffix = "%",
-                        chartAnimationEnabled = animated
-                )
-            }
-    )
-    chartPair(
-            wide,
-            first = {
-                NetworkChartCard(
-                        title = stringResource(R.string.node_detail_net_speed),
-                        netInData = data.netInSeries,
-                        netOutData = data.netOutSeries,
-                        timestamps = data.timestamps,
-                        chartAnimationEnabled = animated
-                )
-            },
-            second = {
-                ConnectionChartCard(
-                        title = stringResource(R.string.node_detail_connections),
-                        tcpData = data.tcpSeries,
-                        udpData = data.udpSeries,
-                        timestamps = data.timestamps,
-                        suffix = "",
-                        chartAnimationEnabled = animated
-                )
-            }
-    )
+private fun LazyListScope.loadCharts(data: NodeDetailContract.LoadChartData, animated: Boolean) {
+    item {
+        ChartSectionSurface {
+            ChartCard(
+                    title = stringResource(R.string.node_detail_cpu_usage),
+                    data = data.cpuSeries,
+                    timestamps = data.timestamps,
+                    color = MaterialTheme.colorScheme.primary,
+                    suffix = "%",
+                    chartAnimationEnabled = animated
+            )
+        }
+    }
+    item {
+        ChartSectionSurface {
+            ChartCard(
+                    title = stringResource(R.string.node_detail_ram),
+                    data = data.ramSeries,
+                    timestamps = data.timestamps,
+                    color = MaterialTheme.colorScheme.primary,
+                    suffix = "%",
+                    chartAnimationEnabled = animated
+            )
+        }
+    }
+    item {
+        ChartSectionSurface {
+            NetworkChartCard(
+                    title = stringResource(R.string.node_detail_net_speed),
+                    netInData = data.netInSeries,
+                    netOutData = data.netOutSeries,
+                    timestamps = data.timestamps,
+                    chartAnimationEnabled = animated
+            )
+        }
+    }
+    item {
+        ChartSectionSurface {
+            ConnectionChartCard(
+                    title = stringResource(R.string.node_detail_connections),
+                    tcpData = data.tcpSeries,
+                    udpData = data.udpSeries,
+                    timestamps = data.timestamps,
+                    suffix = "",
+                    chartAnimationEnabled = animated
+            )
+        }
+    }
     item {
         ChartSectionSurface {
             ChartCard(
@@ -169,28 +163,6 @@ private fun LazyListScope.loadCharts(
                     chartAnimationEnabled = animated
             )
         }
-    }
-}
-
-private fun LazyListScope.chartPair(
-        wide: Boolean,
-        first: @Composable () -> Unit,
-        second: @Composable () -> Unit
-) {
-    if (wide) {
-        item {
-            Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top
-            ) {
-                ChartSectionSurface(modifier = Modifier.weight(1f), content = first)
-                ChartSectionSurface(modifier = Modifier.weight(1f), content = second)
-            }
-        }
-    } else {
-        item { ChartSectionSurface(content = first) }
-        item { ChartSectionSurface(content = second) }
     }
 }
 
@@ -249,9 +221,9 @@ internal fun ChartSectionHeader(
 }
 
 @Composable
-internal fun ChartSectionSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ChartSectionSurface(content: @Composable () -> Unit) {
     Surface(
-            modifier = modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 1.dp

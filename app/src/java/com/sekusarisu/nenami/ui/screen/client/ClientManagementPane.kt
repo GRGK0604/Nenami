@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -58,40 +57,38 @@ internal fun ClientManagementPane(
         onRefresh = { onEvent(ClientManagementContract.Event.Refresh) },
         modifier = modifier
     ) {
-        AdaptiveContentPane(modifier = Modifier.fillMaxSize(), maxWidth = 920.dp) {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                ClientFilters(state, displayedClients.size, onEvent)
-                if (displayedClients.isEmpty()) {
-                    Text(stringResource(R.string.client_management_empty), style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    LazyColumn(state = lazyListState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(displayedClients, key = { it.uuid }) { client ->
-                            if (state.isSortMode) {
-                                ReorderableItem(state = reorderableLazyListState, key = client.uuid) { isDragging ->
-                                    SortModeClientCard(
-                                        client = client,
-                                        isDragging = isDragging,
-                                        modifier = Modifier.longPressDraggableHandle(
-                                            enabled = !state.isReordering,
-                                            onDragStopped = {
-                                                val order = sortModeClients.map { it.uuid }
-                                                onEvent(ClientManagementContract.Event.CommitReorder(order))
-                                            }
-                                        )
-                                    )
-                                }
-                            } else {
-                                ClientCard(
+        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            ClientFilters(state, displayedClients.size, onEvent)
+            if (displayedClients.isEmpty()) {
+                Text(stringResource(R.string.client_management_empty), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                LazyColumn(state = lazyListState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(displayedClients, key = { it.uuid }) { client ->
+                        if (state.isSortMode) {
+                            ReorderableItem(state = reorderableLazyListState, key = client.uuid) { isDragging ->
+                                SortModeClientCard(
                                     client = client,
-                                    maskIpAddress = state.maskIpAddress,
-                                    onShowInstallCommand = {
-                                        onEvent(ClientManagementContract.Event.ShowInstallCommandClicked)
-                                    },
-                                    onOpenTerminal = { onOpenTerminal(client.uuid, client.name) },
-                                    onEdit = { onNavigateToEdit(client.uuid) },
-                                    onDelete = { onEvent(ClientManagementContract.Event.DeleteClicked(client.uuid)) }
+                                    isDragging = isDragging,
+                                    modifier = Modifier.longPressDraggableHandle(
+                                        enabled = !state.isReordering,
+                                        onDragStopped = {
+                                            val order = sortModeClients.map { it.uuid }
+                                            onEvent(ClientManagementContract.Event.CommitReorder(order))
+                                        }
+                                    )
                                 )
                             }
+                        } else {
+                            ClientCard(
+                                client = client,
+                                maskIpAddress = state.maskIpAddress,
+                                onShowInstallCommand = {
+                                    onEvent(ClientManagementContract.Event.ShowInstallCommandClicked)
+                                },
+                                onOpenTerminal = { onOpenTerminal(client.uuid, client.name) },
+                                onEdit = { onNavigateToEdit(client.uuid) },
+                                onDelete = { onEvent(ClientManagementContract.Event.DeleteClicked(client.uuid)) }
+                            )
                         }
                     }
                 }

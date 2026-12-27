@@ -39,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.soundClick
 
 @Composable
@@ -82,108 +81,62 @@ internal fun OverviewCard(
         statusFilter: NodeListContract.StatusFilter = NodeListContract.StatusFilter.ALL,
         onStatusFilterSelected: (NodeListContract.StatusFilter) -> Unit = {}
 ) {
-    val tabletLandscape = isTabletLandscape()
     Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
             tonalElevation = 1.dp
     ) {
-        if (tabletLandscape) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
             ) {
                 StatItem(
                         label = stringResource(R.string.node_stat_total),
                         value = totalCount.toString(),
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        isSelected = statusFilter == NodeListContract.StatusFilter.ALL,
-                        onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ALL) },
-                        modifier = Modifier.weight(1f)
+                        isSelected = false,
+                        onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ALL) }
                 )
                 StatItem(
                         label = stringResource(R.string.node_stat_online),
                         value = onlineCount.toString(),
                         color = MaterialTheme.colorScheme.primary,
                         isSelected = statusFilter == NodeListContract.StatusFilter.ONLINE,
-                        onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ONLINE) },
-                        modifier = Modifier.weight(1f)
+                        onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ONLINE) }
                 )
                 StatItem(
                         label = stringResource(R.string.node_stat_offline),
                         value = offlineCount.toString(),
                         color = MaterialTheme.colorScheme.error,
                         isSelected = statusFilter == NodeListContract.StatusFilter.OFFLINE,
-                        onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.OFFLINE) },
-                        modifier = Modifier.weight(1f)
+                        onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.OFFLINE) }
                 )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top
+            ) {
                 OverviewMetricItem(
                         label = stringResource(R.string.node_net_speed),
                         primaryText = "↑ ${formatSpeed(totalNetOut)}",
-                        secondaryText = "↓ ${formatSpeed(totalNetIn)}",
-                        modifier = Modifier.weight(1.35f)
+                        secondaryText = "↓ ${formatSpeed(totalNetIn)}"
                 )
                 OverviewMetricItem(
                         label = stringResource(R.string.node_net_traffic),
                         primaryText = "↑ ${formatBytes(totalTrafficUp)}",
-                        secondaryText = "↓ ${formatBytes(totalTrafficDown)}",
-                        modifier = Modifier.weight(1.55f)
+                        secondaryText = "↓ ${formatBytes(totalTrafficDown)}"
                 )
-            }
-        } else {
-            Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StatItem(
-                            label = stringResource(R.string.node_stat_total),
-                            value = totalCount.toString(),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            isSelected = false,
-                            onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ALL) }
-                    )
-                    StatItem(
-                            label = stringResource(R.string.node_stat_online),
-                            value = onlineCount.toString(),
-                            color = MaterialTheme.colorScheme.primary,
-                            isSelected = statusFilter == NodeListContract.StatusFilter.ONLINE,
-                            onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ONLINE) }
-                    )
-                    StatItem(
-                            label = stringResource(R.string.node_stat_offline),
-                            value = offlineCount.toString(),
-                            color = MaterialTheme.colorScheme.error,
-                            isSelected = statusFilter == NodeListContract.StatusFilter.OFFLINE,
-                            onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.OFFLINE) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Top
-                ) {
-                    OverviewMetricItem(
-                            label = stringResource(R.string.node_net_speed),
-                            primaryText = "↑ ${formatSpeed(totalNetOut)}",
-                            secondaryText = "↓ ${formatSpeed(totalNetIn)}"
-                    )
-                    OverviewMetricItem(
-                            label = stringResource(R.string.node_net_traffic),
-                            primaryText = "↑ ${formatBytes(totalTrafficUp)}",
-                            secondaryText = "↓ ${formatBytes(totalTrafficDown)}"
-                    )
-                }
             }
         }
     }
@@ -195,8 +148,7 @@ private fun StatItem(
         value: String,
         color: Color,
         isSelected: Boolean = false,
-        onClick: (() -> Unit)? = null,
-        modifier: Modifier = Modifier
+        onClick: (() -> Unit)? = null
 ) {
     val bgColor = if (isSelected) color.copy(alpha = 0.15f) else Color.Transparent
     val contentModifier =
@@ -209,7 +161,7 @@ private fun StatItem(
                 Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             }
     Column(
-            modifier = modifier.then(contentModifier),
+            modifier = contentModifier,
             horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -230,10 +182,9 @@ private fun StatItem(
 private fun OverviewMetricItem(
         label: String,
         primaryText: String,
-        secondaryText: String,
-        modifier: Modifier = Modifier
+        secondaryText: String
 ) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,

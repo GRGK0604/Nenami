@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
@@ -28,7 +26,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,10 +45,8 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.client.ClientManagementScreen
 import com.sekusarisu.nenami.ui.screen.nodedetail.NodeDetailScreen
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.server.AddServerScreen
 import com.sekusarisu.nenami.ui.screen.server.ServerListScreen
 import com.sekusarisu.nenami.ui.screen.server.ServerReLoginScreen
@@ -67,7 +62,6 @@ class NodeListScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val lifecycleOwner = LocalLifecycleOwner.current
-        val tabletLandscape = isTabletLandscape()
         var isAllExpanded by remember { mutableStateOf(true) }
 
         DisposableEffect(lifecycleOwner, viewModel) {
@@ -97,12 +91,7 @@ class NodeListScreen : Screen {
         val manageClients = remember(viewModel) {
             { viewModel.onEvent(NodeListContract.Event.ManageClientsClicked) }
         }
-        val toggleExpand = remember {
-            {
-                isAllExpanded = !isAllExpanded
-                Unit
-            }
-        }
+        val toggleExpand = remember { { isAllExpanded = !isAllExpanded } }
 
         LaunchedEffect(Unit) {
             viewModel.effect.collect { effect ->
@@ -135,7 +124,6 @@ class NodeListScreen : Screen {
         NodeListScaffoldContent(
                 state = state,
                 isAllExpanded = isAllExpanded,
-                isTabletLandscape = tabletLandscape,
                 onBackClick = soundClick(navigateBack),
                 onManageClientsClick = soundClick(manageClients),
                 onToggleExpandClick = soundClick(toggleExpand),
@@ -151,7 +139,6 @@ class NodeListScreen : Screen {
 internal fun NodeListScaffoldContent(
         state: NodeListContract.State,
         isAllExpanded: Boolean,
-        isTabletLandscape: Boolean,
         onBackClick: () -> Unit,
         onManageClientsClick: () -> Unit,
         onToggleExpandClick: () -> Unit,
@@ -163,50 +150,7 @@ internal fun NodeListScaffoldContent(
     Scaffold(
             modifier = modifier,
             topBar = {
-                TopAppBar(
-                        title = {
-                            Text(
-                                    text =
-                                            state.serverName.ifBlank {
-                                                stringResource(R.string.node_list)
-                                            },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = onBackClick) {
-                                Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = stringResource(R.string.action_back)
-                                )
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = onManageClientsClick) {
-                                Icon(
-                                        imageVector = Icons.Default.Settings,
-                                        contentDescription =
-                                                stringResource(R.string.client_management_title)
-                                )
-                            }
-                            IconButton(onClick = onToggleExpandClick) {
-                                Icon(
-                                        imageVector =
-                                                if (isAllExpanded) Icons.Default.UnfoldLess
-                                                else Icons.Default.UnfoldMore,
-                                        contentDescription =
-                                                if (isAllExpanded)
-                                                        stringResource(R.string.node_collapse)
-                                                else stringResource(R.string.node_expand)
-                                )
-                            }
-                        },
-                        colors =
-                                TopAppBarDefaults.topAppBarColors(
-                                        containerColor = MaterialTheme.colorScheme.surface
-                                )
-                )
+                NodeListTopBar(state.serverName, isAllExpanded, onBackClick, onManageClientsClick, onToggleExpandClick)
             }
     ) { innerPadding ->
         when {
@@ -229,8 +173,7 @@ internal fun NodeListScaffoldContent(
                     NodeListContent(
                             state = state,
                             onEvent = onEvent,
-                            isAllExpanded = isAllExpanded,
-                            isTabletLandscape = isTabletLandscape
+                            isAllExpanded = isAllExpanded
                     )
                 }
             }
@@ -238,132 +181,159 @@ internal fun NodeListScaffoldContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NodeListTopBar(
+    serverName: String,
+    isAllExpanded: Boolean,
+    onBackClick: () -> Unit,
+    onManageClientsClick: () -> Unit,
+    onToggleExpandClick: () -> Unit
+) {
+    TopAppBar(
+            title = {
+                Text(
+                        text =
+                                serverName.ifBlank {
+                                    stringResource(R.string.node_list)
+                                },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                )
+            },
+            navigationIcon = {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back)
+                    )
+                }
+            },
+            actions = {
+                IconButton(onClick = onManageClientsClick) {
+                    Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription =
+                                    stringResource(R.string.client_management_title)
+                    )
+                }
+                IconButton(onClick = onToggleExpandClick) {
+                    Icon(
+                            imageVector =
+                                    if (isAllExpanded) Icons.Default.UnfoldLess
+                                    else Icons.Default.UnfoldMore,
+                            contentDescription =
+                                    if (isAllExpanded)
+                                            stringResource(R.string.node_collapse)
+                                    else stringResource(R.string.node_expand)
+                    )
+                }
+            },
+            colors =
+                    TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                    )
+    )
+}
+
 @Composable
 private fun NodeListContent(
         state: NodeListContract.State,
         onEvent: (NodeListContract.Event) -> Unit,
-        isAllExpanded: Boolean,
-        isTabletLandscape: Boolean
+        isAllExpanded: Boolean
 ) {
-    val filteredNodes by
-            remember(state.nodes, state.searchQuery, state.selectedGroup, state.statusFilter) {
-                derivedStateOf {
-                    filterNodes(
-                            nodes = state.nodes,
-                            searchQuery = state.searchQuery,
-                            selectedGroup = state.selectedGroup,
-                            statusFilter = state.statusFilter
-                    )
-                }
-            }
-    val allGroups: List<String?> = listOf(null) + state.groups
-    val swipeModifier =
-            if (allGroups.size > 1) {
-                Modifier.pointerInput(allGroups, state.selectedGroup) {
-                    var totalDrag = 0f
-                    detectHorizontalDragGestures(
-                            onDragStart = { totalDrag = 0f },
-                            onDragEnd = {
-                                if (totalDrag > 100f) {
-                                    val currentIndex = allGroups.indexOf(state.selectedGroup)
-                                    if (currentIndex > 0) {
-                                        onEvent(
-                                                NodeListContract.Event.GroupSelected(
-                                                        allGroups[currentIndex - 1]
-                                                )
-                                        )
-                                    }
-                                } else if (totalDrag < -100f) {
-                                    val currentIndex = allGroups.indexOf(state.selectedGroup)
-                                    if (currentIndex < allGroups.size - 1) {
-                                        onEvent(
-                                                NodeListContract.Event.GroupSelected(
-                                                        allGroups[currentIndex + 1]
-                                                )
-                                        )
-                                    }
-                                }
-                            },
-                            onHorizontalDrag = { _, dragAmount -> totalDrag += dragAmount }
-                    )
-                }
-            } else {
-                Modifier
-            }
-
-    AdaptiveContentPane(
-            modifier = Modifier.then(swipeModifier),
-            maxWidth = if (isTabletLandscape) 1400.dp else 920.dp
+    val filteredNodes = remember(state.nodes, state.searchQuery, state.selectedGroup, state.statusFilter) {
+        filterNodes(state.nodes, state.searchQuery, state.selectedGroup, state.statusFilter)
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize()
+            .swipeGroups(state.groups, state.selectedGroup, onEvent)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LazyVerticalGrid(
-                columns =
-                        if (isTabletLandscape) GridCells.Adaptive(minSize = 360.dp)
-                        else GridCells.Fixed(1),
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Spacer(modifier = Modifier.height(4.dp))
-                SearchBar(
-                        query = state.searchQuery,
-                        onQueryChange = { onEvent(NodeListContract.Event.SearchQueryChanged(it)) }
-                )
-            }
+        item {
+            Spacer(modifier = Modifier.height(4.dp))
+            SearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = { onEvent(NodeListContract.Event.SearchQueryChanged(it)) }
+            )
+        }
 
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                OverviewCard(
-                        onlineCount = state.onlineCount,
-                        offlineCount = state.offlineCount,
-                        totalCount = state.totalCount,
-                        totalNetIn = state.totalNetIn,
-                        totalNetOut = state.totalNetOut,
-                        totalTrafficUp = state.totalTrafficUp,
-                        totalTrafficDown = state.totalTrafficDown,
-                        statusFilter = state.statusFilter,
-                        onStatusFilterSelected = {
-                            onEvent(NodeListContract.Event.StatusFilterSelected(it))
-                        }
-                )
-            }
-
-            if (state.groups.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    GroupFilterRow(
-                            groups = state.groups,
-                            selectedGroup = state.selectedGroup,
-                            onGroupSelected = { onEvent(NodeListContract.Event.GroupSelected(it)) }
-                    )
-                }
-            }
-
-            if (filteredNodes.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyNodeList(
-                            hasSearchQuery = state.searchQuery.isNotBlank(),
-                            hasGroupFilter = state.selectedGroup != null,
-                            hasStatusFilter =
-                                    state.statusFilter != NodeListContract.StatusFilter.ALL
-                    )
-                }
-            } else {
-                items(filteredNodes, key = { it.uuid }) { node ->
-                    val onNodeClick = remember(node.uuid, onEvent) {
-                        { onEvent(NodeListContract.Event.NodeClicked(node.uuid)) }
+        item {
+            OverviewCard(
+                    onlineCount = state.onlineCount,
+                    offlineCount = state.offlineCount,
+                    totalCount = state.totalCount,
+                    totalNetIn = state.totalNetIn,
+                    totalNetOut = state.totalNetOut,
+                    totalTrafficUp = state.totalTrafficUp,
+                    totalTrafficDown = state.totalTrafficDown,
+                    statusFilter = state.statusFilter,
+                    onStatusFilterSelected = {
+                        onEvent(NodeListContract.Event.StatusFilterSelected(it))
                     }
-                    val onNodeCardClick = soundClick(onNodeClick)
-                    NodeCard(
-                            node = node,
-                            onClick = onNodeCardClick,
-                            isExpanded = isAllExpanded
-                    )
-                }
-            }
+            )
+        }
 
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Spacer(modifier = Modifier.height(16.dp))
+        if (state.groups.isNotEmpty()) {
+            item {
+                GroupFilterRow(
+                        groups = state.groups,
+                        selectedGroup = state.selectedGroup,
+                        onGroupSelected = { onEvent(NodeListContract.Event.GroupSelected(it)) }
+                )
             }
         }
+
+        if (filteredNodes.isEmpty()) {
+            item {
+                EmptyNodeList(
+                        hasSearchQuery = state.searchQuery.isNotBlank(),
+                        hasGroupFilter = state.selectedGroup != null,
+                        hasStatusFilter =
+                                state.statusFilter != NodeListContract.StatusFilter.ALL
+                )
+            }
+        } else {
+            items(filteredNodes, key = { it.uuid }) { node ->
+                val onNodeClick = remember(node.uuid, onEvent) {
+                    { onEvent(NodeListContract.Event.NodeClicked(node.uuid)) }
+                }
+                val onNodeCardClick = soundClick(onNodeClick)
+                NodeCard(
+                        node = node,
+                        onClick = onNodeCardClick,
+                        isExpanded = isAllExpanded
+                )
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+private fun Modifier.swipeGroups(
+    groups: List<String>,
+    selected: String?,
+    onEvent: (NodeListContract.Event) -> Unit
+): Modifier {
+    if (groups.isEmpty()) return this
+    return pointerInput(groups, selected) {
+        val choices = listOf(null) + groups
+        var drag = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { drag = 0f },
+            onHorizontalDrag = { _, delta -> drag += delta },
+            onDragEnd = {
+                val index = choices.indexOf(selected)
+                when {
+                    drag > 100f && index > 0 -> onEvent(NodeListContract.Event.GroupSelected(choices[index - 1]))
+                    drag < -100f && index < choices.lastIndex -> onEvent(NodeListContract.Event.GroupSelected(choices[index + 1]))
+                }
+            }
+        )
     }
 }
 

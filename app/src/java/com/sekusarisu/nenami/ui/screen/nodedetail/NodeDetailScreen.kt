@@ -36,7 +36,6 @@ import com.sekusarisu.nenami.data.local.preferences.UserPreferencesRepository
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.ui.screen.soundClick
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.server.AddServerScreen
 import com.sekusarisu.nenami.ui.screen.server.ServerListScreen
 import com.sekusarisu.nenami.ui.screen.server.ServerReLoginScreen
@@ -51,7 +50,6 @@ import org.koin.core.parameter.parametersOf
  */
 class NodeDetailScreen(private val uuid: String) : Screen {
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Content() {
         val viewModel = koinScreenModel<NodeDetailViewModel> { parametersOf(uuid) }
@@ -63,7 +61,6 @@ class NodeDetailScreen(private val uuid: String) : Screen {
         val prefs by
                 prefsRepo.preferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences())
         val chartAnimationEnabled = prefs.chartAnimationEnabled
-        val tabletLandscape = isTabletLandscape()
 
         DisposableEffect(lifecycleOwner, viewModel) {
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
@@ -105,87 +102,87 @@ class NodeDetailScreen(private val uuid: String) : Screen {
             }
         }
 
-        Scaffold(
-                topBar = {
-                    TopAppBar(
-                            title = {
-                                Text(
-                                        text = state.node?.name
-                                                        ?: stringResource(
-                                                                R.string.node_detail_title
-                                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                )
+        NodeDetailScaffold(
+                state = state,
+                chartAnimationEnabled = chartAnimationEnabled,
+                onBack = { navigator.pop() },
+                onTerminal = { navigator.push(SshTerminalScreen(uuid, state.node?.name ?: uuid)) },
+                onEvent = viewModel::onEvent
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NodeDetailScaffold(
+        state: NodeDetailContract.State,
+        chartAnimationEnabled: Boolean,
+        onBack: () -> Unit,
+        onTerminal: () -> Unit,
+        onEvent: (NodeDetailContract.Event) -> Unit
+) {
+    Scaffold(
+            topBar = {
+                NodeDetailBar(state, onBack, onTerminal)
+            }
+    ) { innerPadding ->
+        when {
+            state.isLoading -> {
+                LoadingContent(modifier = Modifier.fillMaxSize().padding(innerPadding))
+            }
+            state.error != null -> {
+                ErrorContent(
+                        error = state.error,
+                        onRetry = { onEvent(NodeDetailContract.Event.Retry) },
+                        modifier = Modifier.fillMaxSize().padding(innerPadding)
+                )
+            }
+            state.node != null -> {
+                PullToRefreshBox(
+                        isRefreshing = false,
+                        onRefresh = { onEvent(NodeDetailContract.Event.Refresh) },
+                        modifier = Modifier.fillMaxSize().padding(innerPadding)
+                ) {
+                    NodeDetailContent(
+                            state = state,
+                            chartAnimationEnabled = chartAnimationEnabled,
+                            onLoadHoursChanged = {
+                                onEvent(NodeDetailContract.Event.LoadHoursChanged(it))
                             },
-                            navigationIcon = {
-                                IconButton(onClick = soundClick { navigator.pop() }) {
-                                    Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription =
-                                                    stringResource(R.string.action_back)
-                                    )
-                                }
-                            },
-                            actions = {
-                                // SSH 终端入口：仅节点在线且非游客模式时可用
-                                val isOnline = state.node?.isOnline ?: false
-                                IconButton(
-                                        onClick = soundClick {
-                                            navigator.push(
-                                                    SshTerminalScreen(
-                                                            uuid = uuid,
-                                                            nodeName = state.node?.name ?: uuid
-                                                    )
-                                            )
-                                        },
-                                        enabled = isOnline && state.authType != AuthType.GUEST
-                                ) {
-                                    Icon(
-                                            imageVector = Icons.Filled.Terminal,
-                                            contentDescription =
-                                                    stringResource(R.string.action_ssh_terminal)
-                                    )
-                                }
-                            },
-                            colors =
-                                    TopAppBarDefaults.topAppBarColors(
-                                            containerColor = MaterialTheme.colorScheme.surface
-                                    )
+                            onPingHoursChanged = {
+                                onEvent(NodeDetailContract.Event.PingHoursChanged(it))
+                            }
                     )
-                }
-        ) { innerPadding ->
-            when {
-                state.isLoading -> {
-                    LoadingContent(modifier = Modifier.fillMaxSize().padding(innerPadding))
-                }
-                state.error != null -> {
-                    ErrorContent(
-                            error = state.error!!,
-                            onRetry = { viewModel.onEvent(NodeDetailContract.Event.Retry) },
-                            modifier = Modifier.fillMaxSize().padding(innerPadding)
-                    )
-                }
-                state.node != null -> {
-                    PullToRefreshBox(
-                            isRefreshing = false,
-                            onRefresh = { viewModel.onEvent(NodeDetailContract.Event.Refresh) },
-                            modifier = Modifier.fillMaxSize().padding(innerPadding)
-                    ) {
-                        NodeDetailContent(
-                                state = state,
-                                chartAnimationEnabled = chartAnimationEnabled,
-                                isTabletLandscape = tabletLandscape,
-                                onLoadHoursChanged = {
-                                    viewModel.onEvent(NodeDetailContract.Event.LoadHoursChanged(it))
-                                },
-                                onPingHoursChanged = {
-                                    viewModel.onEvent(NodeDetailContract.Event.PingHoursChanged(it))
-                                }
-                        )
-                    }
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NodeDetailBar(state: NodeDetailContract.State, onBack: () -> Unit, onTerminal: () -> Unit) {
+    TopAppBar(
+        title = {
+            Text(
+                text = state.node?.name ?: stringResource(R.string.node_detail_title),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        navigationIcon = {
+            IconButton(onClick = soundClick(onBack)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+            }
+        },
+        actions = {
+            IconButton(
+                onClick = soundClick(onTerminal),
+                enabled = state.node?.isOnline == true && state.authType != AuthType.GUEST
+            ) {
+                Icon(Icons.Filled.Terminal, stringResource(R.string.action_ssh_terminal))
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+    )
 }

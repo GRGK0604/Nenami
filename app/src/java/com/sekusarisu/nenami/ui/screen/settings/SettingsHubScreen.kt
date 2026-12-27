@@ -53,8 +53,6 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.soundClick
 
 class SettingsHubScreen : Screen {
@@ -66,7 +64,6 @@ class SettingsHubScreen : Screen {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         val viewModel = koinScreenModel<SettingsViewModel>()
         val context = LocalContext.current
-        val tabletLandscape = isTabletLandscape()
 
         LaunchedEffect(Unit) {
             viewModel.effect.collect { effect ->
@@ -96,26 +93,21 @@ class SettingsHubScreen : Screen {
                     )
                 }
         ) { innerPadding ->
-            AdaptiveContentPane(
-                    modifier = Modifier.padding(innerPadding),
-                    maxWidth = if (tabletLandscape) 900.dp else 840.dp
+            Column(
+                    modifier =
+                            Modifier.fillMaxSize().padding(innerPadding)
+                                    .verticalScroll(rememberScrollState())
             ) {
-                Column(
-                        modifier =
-                                Modifier.fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                ) {
-                    PreferenceItems(viewModel)
-                    BackupItems(viewModel)
-                    SectionHeader(title = stringResource(R.string.settings_others))
-                    SettingsNavItem(
-                            icon = Icons.Default.Info,
-                            title = stringResource(R.string.settings_about),
-                            subtitle = stringResource(R.string.settings_about_desc),
-                            onClick = soundClick { navigator.push(AboutScreen()) }
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
+                PreferenceItems(viewModel)
+                BackupItems(viewModel)
+                SectionHeader(title = stringResource(R.string.settings_others))
+                SettingsNavItem(
+                        icon = Icons.Default.Info,
+                        title = stringResource(R.string.settings_about),
+                        subtitle = stringResource(R.string.settings_about_desc),
+                        onClick = soundClick { navigator.push(AboutScreen()) }
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }

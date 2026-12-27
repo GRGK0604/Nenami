@@ -49,8 +49,6 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.soundClick
 import com.sekusarisu.nenami.ui.theme.ThemeColor
 
@@ -63,7 +61,6 @@ class SettingsScreen : Screen {
         val state by viewModel.state.collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        val tabletLandscape = isTabletLandscape()
 
         Scaffold(
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -83,41 +80,19 @@ class SettingsScreen : Screen {
                     )
                 }
         ) { innerPadding ->
-            AdaptiveContentPane(
-                    modifier = Modifier.padding(innerPadding),
-                    maxWidth = if (tabletLandscape) 1200.dp else 900.dp
+            Column(
+                    modifier =
+                            Modifier.fillMaxSize().padding(innerPadding)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp)
             ) {
-                Column(
-                        modifier =
-                                Modifier.fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 16.dp)
-                ) {
-                    if (tabletLandscape) {
-                        Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.Top
-                        ) {
-                            Column(modifier = Modifier.weight(0.95f)) {
-                                MockOverviewCard()
-                                Spacer(modifier = Modifier.height(8.dp))
-                                MockNodeCardPreview()
-                            }
-                            Column(modifier = Modifier.weight(1.05f)) {
-                                SettingsControls(state = state, onEvent = viewModel::onEvent)
-                            }
-                        }
-                    } else {
-                        MockOverviewCard()
-                        Spacer(modifier = Modifier.height(8.dp))
-                        MockNodeCardPreview()
-                        Spacer(modifier = Modifier.height(20.dp))
-                        SettingsControls(state = state, onEvent = viewModel::onEvent)
-                    }
+                MockOverviewCard()
+                Spacer(modifier = Modifier.height(8.dp))
+                MockNodeCardPreview()
+                Spacer(modifier = Modifier.height(20.dp))
+                SettingsControls(state = state, onEvent = viewModel::onEvent)
 
-                    Spacer(modifier = Modifier.height(32.dp))
-                }
+                Spacer(modifier = Modifier.height(32.dp))
             }
         }
     }

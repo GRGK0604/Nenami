@@ -41,9 +41,7 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.nodelist.NodeListScreen
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.soundClick
 import org.koin.core.parameter.parametersOf
 
@@ -88,7 +86,6 @@ fun ServerReLoginContent(
     onEvent: (ServerReLoginContract.Event) -> Unit,
     onBack: () -> Unit
 ) {
-    val tabletLandscape = isTabletLandscape()
     Scaffold(
             topBar = {
                 TopAppBar(
@@ -105,17 +102,13 @@ fun ServerReLoginContent(
                 )
             }
     ) { innerPadding ->
-        AdaptiveContentPane(
-                modifier = Modifier.padding(innerPadding),
-                maxWidth = if (tabletLandscape) 760.dp else 680.dp
+        Column(
+                modifier =
+                        Modifier.fillMaxSize().padding(innerPadding)
+                                .padding(horizontal = 16.dp)
+                                .verticalScroll(rememberScrollState())
         ) {
-            Column(
-                    modifier =
-                            Modifier.fillMaxSize()
-                                    .padding(horizontal = 16.dp)
-                                    .verticalScroll(rememberScrollState())
-            ) {
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                     text =
@@ -143,63 +136,68 @@ fun ServerReLoginContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            OutlinedTextField(
-                    value = state.username,
-                    onValueChange = {
-                        onEvent(ServerReLoginContract.Event.UsernameChanged(it))
-                    },
-                    label = { Text(stringResource(R.string.add_server_username_label)) },
-                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedTextField(
-                    value = state.password,
-                    onValueChange = {
-                        onEvent(ServerReLoginContract.Event.PasswordChanged(it))
-                    },
-                    label = { Text(stringResource(R.string.add_server_password_label)) },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions =
-                            KeyboardOptions(
-                                    keyboardType = KeyboardType.Password,
-                                    imeAction = ImeAction.Done
-                            )
-            )
-
-            state.error?.let {
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                )
-            }
-
+            ReLoginCredentials(state, onEvent)
             Spacer(modifier = Modifier.height(24.dp))
-
-                Button(
-                        onClick = soundClick { onEvent(ServerReLoginContract.Event.Submit) },
-                        enabled = !state.isLoading && !state.isSubmitting,
-                        modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (state.isSubmitting) {
-                        CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text(stringResource(R.string.server_relogin_action))
-                    }
+            Button(
+                    onClick = soundClick { onEvent(ServerReLoginContract.Event.Submit) },
+                    enabled = !state.isLoading && !state.isSubmitting,
+                    modifier = Modifier.fillMaxWidth()
+            ) {
+                if (state.isSubmitting) {
+                    CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(stringResource(R.string.server_relogin_action))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReLoginCredentials(
+    state: ServerReLoginContract.State,
+    onEvent: (ServerReLoginContract.Event) -> Unit
+) {
+    OutlinedTextField(
+            value = state.username,
+            onValueChange = {
+                onEvent(ServerReLoginContract.Event.UsernameChanged(it))
+            },
+            label = { Text(stringResource(R.string.add_server_username_label)) },
+            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    OutlinedTextField(
+            value = state.password,
+            onValueChange = {
+                onEvent(ServerReLoginContract.Event.PasswordChanged(it))
+            },
+            label = { Text(stringResource(R.string.add_server_password_label)) },
+            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions =
+                    KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                    )
+    )
+
+    state.error?.let {
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+        )
     }
 }

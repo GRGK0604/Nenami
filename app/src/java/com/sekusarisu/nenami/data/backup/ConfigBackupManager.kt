@@ -2,13 +2,10 @@ package com.sekusarisu.nenami.data.backup
 
 import android.content.Context
 import android.net.Uri
-import com.sekusarisu.nenami.data.local.preferences.UserPreferencesRepository
 import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.domain.model.isNezhaPat
 import com.sekusarisu.nenami.domain.model.ServerInstance
-import com.sekusarisu.nenami.domain.model.TerminalSnippet
 import com.sekusarisu.nenami.domain.repository.ServerRepository
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -18,8 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 class ConfigBackupManager(
         private val context: Context,
-        private val serverRepository: ServerRepository,
-        private val userPreferencesRepository: UserPreferencesRepository
+        private val serverRepository: ServerRepository
 ) {
 
     private val json = Json {
@@ -28,14 +24,12 @@ class ConfigBackupManager(
         encodeDefaults = true
     }
 
-    suspend fun exportToUri(uri: Uri): ConfigExportSummary {
+    suspend fun exportToUri(uri: Uri): Int {
         val servers = serverRepository.getAll()
-        val snippets = userPreferencesRepository.terminalSnippets.first()
         val backup =
                 ConfigBackup(
                         version = ConfigBackup.CURRENT_VERSION,
-                        servers = servers.map { it.toBackupServer() },
-                        snippets = snippets
+                        servers = servers.map { it.toBackupServer() }
                 )
 
         val content = json.encodeToString(backup)
@@ -43,7 +37,7 @@ class ConfigBackupManager(
             writer.write(content)
         } ?: throw IllegalStateException("无法打开备份文件进行写入")
 
-        return ConfigExportSummary(serverCount = servers.size, snippetCount = snippets.size)
+        return servers.size
     }
 
     suspend fun importFromUri(uri: Uri): ConfigImportSummary {
@@ -59,7 +53,6 @@ class ConfigBackupManager(
         val backup = json.decodeFromJsonElement<ConfigBackup>(root)
 
         val existingServers = serverRepository.getAll()
-        val currentSnippets = userPreferencesRepository.terminalSnippets.first()
 
         var addedServerCount = 0
         var updatedServerCount = 0
@@ -108,57 +101,10 @@ class ConfigBackupManager(
             serverRepository.setActive(activeServerId)
         }
 
-        val mergedSnippets = currentSnippets.toMutableList()
-        var addedSnippetCount = 0
-        var updatedSnippetCount = 0
-        var skippedSnippetCount = 0
-
-        backup.snippets.forEach { rawSnippet ->
-            val snippet = rawSnippet.normalizedOrNull()
-            if (snippet == null) {
-                skippedSnippetCount++
-                return@forEach
-            }
-
-            val sameIdIndex = mergedSnippets.indexOfFirst { it.id == snippet.id }
-            if (sameIdIndex >= 0) {
-                mergedSnippets[sameIdIndex] = snippet
-                updatedSnippetCount++
-                return@forEach
-            }
-
-            val sameContentIndex =
-                    mergedSnippets.indexOfFirst {
-                        it.title.trim() == snippet.title &&
-                                normalizeSnippetContent(it.content) == snippet.content
-                    }
-            if (sameContentIndex >= 0) {
-                val existing = mergedSnippets[sameContentIndex]
-                mergedSnippets[sameContentIndex] =
-                        existing.copy(
-                                title = snippet.title,
-                                content = snippet.content,
-                                appendEnter = snippet.appendEnter
-                        )
-                updatedSnippetCount++
-                return@forEach
-            }
-
-            mergedSnippets += snippet
-            addedSnippetCount++
-        }
-
-        userPreferencesRepository.setTerminalSnippets(
-                mergedSnippets.sortedBy { it.title.lowercase() }
-        )
-
         return ConfigImportSummary(
                 addedServerCount = addedServerCount,
                 updatedServerCount = updatedServerCount,
-                skippedServerCount = skippedServerCount,
-                addedSnippetCount = addedSnippetCount,
-                updatedSnippetCount = updatedSnippetCount,
-                skippedSnippetCount = skippedSnippetCount
+                skippedServerCount = skippedServerCount
         )
     }
 
@@ -241,18 +187,5 @@ class ConfigBackupManager(
             append('|')
             append(username.trim())
         }
-    }
-
-    private fun TerminalSnippet.normalizedOrNull(): TerminalSnippet? {
-        val normalizedTitle = title.trim()
-        val normalizedContent = normalizeSnippetContent(content)
-        if (id.isBlank() || normalizedTitle.isBlank() || normalizedContent.isBlank()) {
-            return null
-        }
-        return copy(title = normalizedTitle, content = normalizedContent)
-    }
-
-    private fun normalizeSnippetContent(content: String): String {
-        return content.replace("\r\n", "\n").replace('\r', '\n')
     }
 }

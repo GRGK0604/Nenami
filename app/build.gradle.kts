@@ -7,9 +7,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val updateFile = rootProject.layout.projectDirectory.file("update.json")
-val releaseInfo = JsonSlurper().parseText(providers.fileContents(updateFile).asText.get()) as Map<*, *>
-
 android {
     namespace = "com.sekusarisu.nenami"
     compileSdk = 36
@@ -30,8 +27,20 @@ android {
         applicationId = "com.sekusarisu.nenami"
         minSdk = 28
         targetSdk = 36
-        versionCode = releaseInfo["versionCode"] as Int
-        versionName = releaseInfo["versionName"] as String
+        val apkVersionName = providers.gradleProperty("apkVersionName").orNull
+        val apkVersionCode = providers.gradleProperty("apkVersionCode").orNull
+        if (apkVersionName == null && apkVersionCode == null) {
+            val updateFile = rootProject.layout.projectDirectory.file("update.json")
+            val releaseInfo = JsonSlurper().parseText(providers.fileContents(updateFile).asText.get()) as Map<*, *>
+            versionCode = releaseInfo["versionCode"] as Int
+            versionName = releaseInfo["versionName"] as String
+        } else {
+            require(!apkVersionName.isNullOrBlank() && !apkVersionCode.isNullOrBlank()) {
+                "请同时指定 apkVersionName 和 apkVersionCode"
+            }
+            versionName = apkVersionName
+            versionCode = apkVersionCode.toInt()
+        }
 
         ndk {
             abiFilters += "arm64-v8a"

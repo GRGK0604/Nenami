@@ -29,6 +29,7 @@ jobs:
           persist-credentials: false
 
       - name: Set APK version from tag
+        id: version
         shell: bash
         run: |
           if [[ ! "$TAG" =~ ^v?(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
@@ -45,15 +46,8 @@ jobs:
             echo "::error::标签 $TAG 已指向其他提交，请改用新标签或选择对应的提交。"
             exit 1
           fi
-          git show refs/remotes/origin/main:update.json |
-            jq -e --arg name "${TAG#v}" --argjson code "$code" '
-              def parts: split(".") | map(tonumber);
-              if $code <= .versionCode or ($name | parts) <= (.versionName | parts) then
-                error("发布版本必须高于 main 上的 \(.versionName)（\(.versionCode)）")
-              else
-                .versionName = $name | .versionCode = $code
-              end
-            ' > update.json
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "versionName=${TAG#v} versionCode=$code"
 
       - name: Set up JDK 21
@@ -68,6 +62,8 @@ jobs:
       - name: Build signed ARM64 APK
         id: build
         env:
+          APK_VERSION_NAME: ${{ steps.version.outputs.name }}
+          APK_VERSION_CODE: ${{ steps.version.outputs.code }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -76,11 +72,11 @@ jobs:
         run: |
           printf '%s' "${KEYSTORE_BASE64:?缺少 KEYSTORE_BASE64}" | base64 --decode > "$KEYSTORE_FILE"
           unset KEYSTORE_BASE64
-          ./gradlew :app:assembleRelease
-          jq -e --slurpfile expected update.json '
+          ./gradlew :app:assembleRelease \
+            -PapkVersionName="$APK_VERSION_NAME" -PapkVersionCode="$APK_VERSION_CODE"
+          jq -e --arg name "$APK_VERSION_NAME" --argjson code "$APK_VERSION_CODE" '
             .elements | length == 1 and
-              .[0].versionName == $expected[0].versionName and
-              .[0].versionCode == $expected[0].versionCode
+              .[0].versionName == $name and .[0].versionCode == $code
           ' app/build/outputs/apk/release/output-metadata.json > /dev/null || {
             echo "::error::APK 版本与发布标签不一致"
             exit 1
@@ -97,7 +93,6 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release
-        id: release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}
@@ -106,20 +101,3 @@ jobs:
           generate_release_notes: true
           files: ${{ steps.build.outputs.apk }}
           fail_on_unmatched_files: true
-
-      - name: Update main version after publication
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_URL: ${{ steps.release.outputs.url }}
-          RELEASE_NOTES: ${{ steps.release.outputs.body }}
-        shell: bash
-        run: |
-          sha=$(git rev-parse refs/remotes/origin/main:update.json)
-          jq --indent 4 --arg url "${RELEASE_URL:?缺少 Release 地址}" \
-            --arg notes "${RELEASE_NOTES:-发布 Nenami $TAG}" \
-            '.downloadUrl = $url | .changelog = $notes' update.json > "$RUNNER_TEMP/update.json"
-          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/update.json" \
-            -f branch=main -f sha="$sha" \
-            -f message="同步 Nenami $TAG 的版本信息和更新日志" \
-            -f content="$(base64 -w 0 "$RUNNER_TEMP/update.json")" \
-            --jq '.commit.html_url'

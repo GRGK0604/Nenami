@@ -1,6 +1,5 @@
 package com.sekusarisu.nenami.ui.screen.terminal
 
-import com.sekusarisu.nenami.domain.model.TerminalSnippet
 import com.sekusarisu.nenami.mvi.UiEffect
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
@@ -15,9 +14,7 @@ object SshTerminalContract {
             val fontSize: Int = 20,
             val ctrlActive: Boolean = false,
             val altActive: Boolean = false,
-            val fnMode: Boolean = false,
-            val isSnippetsPanelOpen: Boolean = false,
-            val snippets: List<TerminalSnippet> = emptyList()
+            val fnMode: Boolean = false
     ) : UiState
 
     sealed interface Event : UiEvent {
@@ -25,8 +22,6 @@ object SshTerminalContract {
         data object ToggleCtrl : Event
         data object ToggleAlt : Event
         data object ToggleFn : Event
-        data object ToggleSnippetsPanel : Event
-        data class SetSnippetsPanelOpen(val open: Boolean) : Event
     }
 
     sealed interface Effect : UiEffect {

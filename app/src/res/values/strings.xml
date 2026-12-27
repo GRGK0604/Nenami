@@ -197,13 +197,13 @@
     <string name="settings_backup">备份</string>
     <string name="settings_others">其他</string>
     <string name="settings_export_config">导出配置</string>
-    <string name="settings_export_config_desc">将服务器和命令片段导出为 JSON 文件</string>
+    <string name="settings_export_config_desc">将服务器配置导出为 JSON 文件</string>
     <string name="settings_import_config">导入配置</string>
-    <string name="settings_import_config_desc">从 JSON 文件合并导入服务器和命令片段</string>
-    <string name="settings_export_success">已导出 %1$d 台服务器和 %2$d 个命令片段</string>
+    <string name="settings_import_config_desc">从 JSON 文件合并导入服务器配置</string>
+    <string name="settings_export_success">已导出 %1$d 台服务器</string>
     <string name="settings_export_failed">导出失败: %1$s</string>
-    <string name="settings_import_success">导入完成，服务器新增 %1$d 台、更新 %2$d 台，命令片段新增 %3$d 个、更新 %4$d 个</string>
-    <string name="settings_import_skipped">已跳过 %1$d 台无效服务器和 %2$d 个无效命令片段</string>
+    <string name="settings_import_success">导入完成，新增 %1$d 台服务器，更新 %2$d 台</string>
+    <string name="settings_import_skipped">已跳过 %1$d 台无效服务器</string>
     <string name="settings_import_failed">导入失败: %1$s</string>
     <string name="settings_backup_unknown_error">未知错误</string>
     <string name="about_title">关于</string>
@@ -229,25 +229,6 @@
     <string name="ssh_disconnect_confirm">确定要断开 SSH 连接吗？将发送 Ctrl+D 信号。</string>
     <string name="ssh_reboot_title">重启服务器</string>
     <string name="ssh_reboot_confirm">确定要重启该服务器吗？将执行 reboot 命令。</string>
-    <string name="terminal_snippets_title">命令片段</string>
-    <string name="terminal_snippets_saved_commands">已保存的命令</string>
-    <string name="terminal_snippets_empty">还没有命令片段。可以先添加一条常用的 SSH 命令。</string>
-    <string name="terminal_snippets_close">关闭命令片段</string>
-    <string name="terminal_snippet_create">新增命令片段</string>
-    <string name="terminal_snippet_edit">编辑命令片段</string>
-    <string name="terminal_snippet_name_label">名称</string>
-    <string name="terminal_snippet_content_label">命令内容</string>
-    <string name="terminal_snippet_append_enter">发送后追加回车</string>
-    <string name="terminal_snippet_append_enter_desc">保存时统一换行为 LF，发送到终端时会按回车语义逐行注入；末尾已带换行时不会重复补回车。</string>
-    <string name="terminal_snippet_save">保存命令片段</string>
-    <string name="terminal_snippet_update">更新命令片段</string>
-    <string name="terminal_snippet_send">发送到终端</string>
-    <string name="terminal_snippet_disconnected">未连接</string>
-    <string name="terminal_snippet_auto_enter">自动回车</string>
-    <string name="terminal_snippet_name_empty">命令片段名称不能为空</string>
-    <string name="terminal_snippet_content_empty">命令片段内容不能为空</string>
-    <string name="terminal_snippet_delete_title">删除命令片段</string>
-    <string name="terminal_snippet_delete_confirm">确定要删除「%s」吗？</string>
 
     <!-- 错误 -->
     <string name="error_no_server_selected">未选择服务器实例</string>

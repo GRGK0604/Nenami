@@ -10,7 +10,6 @@ import com.sekusarisu.nenami.data.remote.terminal
 import com.sekusarisu.nenami.data.remote.terminalInput
 import com.sekusarisu.nenami.data.remote.terminalResize
 import kotlinx.coroutines.CancellationException
-import com.sekusarisu.nenami.domain.model.TerminalSnippet
 import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
@@ -21,7 +20,6 @@ import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.websocket.Frame
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class SshTerminalViewModel(
         val uuid: String,
@@ -61,11 +59,6 @@ class SshTerminalViewModel(
                 setState { copy(fontSize = size) }
             }
         }
-        screenModelScope.launch {
-            userPreferencesRepository.terminalSnippets.collect { snippets ->
-                setState { copy(snippets = snippets) }
-            }
-        }
         connect()
     }
 
@@ -81,10 +74,6 @@ class SshTerminalViewModel(
             is SshTerminalContract.Event.ToggleAlt ->
                     setState { copy(altActive = !altActive, ctrlActive = false) }
             is SshTerminalContract.Event.ToggleFn -> setState { copy(fnMode = !fnMode) }
-            is SshTerminalContract.Event.ToggleSnippetsPanel ->
-                    setState { copy(isSnippetsPanelOpen = !isSnippetsPanelOpen) }
-            is SshTerminalContract.Event.SetSnippetsPanelOpen ->
-                    setState { copy(isSnippetsPanelOpen = event.open) }
         }
     }
 
@@ -112,50 +101,6 @@ class SshTerminalViewModel(
         screenModelScope.launch {
             sendQueue.send(terminalInput(bytes))
         }
-    }
-
-    fun sendSnippet(snippet: TerminalSnippet) {
-        val normalizedContent = normalizeSnippetContent(snippet.content)
-        if (normalizedContent.isEmpty()) return
-        val payload =
-                buildString {
-                    append(normalizedContent.replace("\n", "\r"))
-                    if (snippet.appendEnter && !normalizedContent.endsWith("\n")) {
-                        append('\r')
-                    }
-                }
-        sendRawInput(payload.toByteArray(Charsets.UTF_8))
-    }
-
-    fun saveSnippet(
-            snippetId: String?,
-            title: String,
-            content: String,
-            appendEnter: Boolean
-    ): Boolean {
-        val normalizedTitle = title.trim()
-        val normalizedContent = normalizeSnippetContent(content)
-        if (normalizedTitle.isEmpty()) return false
-        if (normalizedContent.isBlank()) return false
-
-        val snippet =
-                TerminalSnippet(
-                        id = snippetId ?: UUID.randomUUID().toString(),
-                        title = normalizedTitle,
-                        content = normalizedContent,
-                        appendEnter = appendEnter
-                )
-        val updatedSnippets =
-                currentState.snippets
-                        .filterNot { it.id == snippet.id }
-                        .plus(snippet)
-                        .sortedBy { it.title.lowercase() }
-        persistSnippets(updatedSnippets)
-        return true
-    }
-
-    fun deleteSnippet(snippetId: String) {
-        persistSnippets(currentState.snippets.filterNot { it.id == snippetId })
     }
 
     /** 将终端尺寸变化发送到 WebSocket
@@ -244,14 +189,6 @@ class SshTerminalViewModel(
         terminalBridge.session.finishIfRunning()
         sendQueue.close()
     }
-
-    private fun persistSnippets(snippets: List<TerminalSnippet>) {
-        setState { copy(snippets = snippets) }
-        screenModelScope.launch { userPreferencesRepository.setTerminalSnippets(snippets) }
-    }
-
-    private fun normalizeSnippetContent(content: String): String =
-            content.replace("\r\n", "\n").replace('\r', '\n')
 
     /**
      * TerminalSession 客户端桥接器

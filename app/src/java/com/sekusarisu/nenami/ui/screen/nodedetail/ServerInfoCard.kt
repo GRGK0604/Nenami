@@ -25,17 +25,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.Node
 import com.sekusarisu.nenami.ui.screen.nodelist.formatBytes
 import com.sekusarisu.nenami.ui.screen.nodelist.formatUptime
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 
 @Composable
 internal fun ServerInfoCard(node: Node) {
-    val tabletLandscape = isTabletLandscape()
     Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -68,35 +65,18 @@ internal fun ServerInfoCard(node: Node) {
             val cpu = "${node.cpuName} (${node.cpuCores} ${stringResource(R.string.node_detail_cores)})"
             val load = "%.2f / %.2f / %.2f".format(node.load1, node.load5, node.load15)
             val traffic = "↑ ${formatBytes(node.netTotalUp)}  ↓ ${formatBytes(node.netTotalDown)}"
-            if (tabletLandscape) {
-                Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.Top
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        ServerPlatform(node)
-                        InfoRow(stringResource(R.string.node_detail_cpu), cpu)
-                        InfoRow(stringResource(R.string.node_detail_load), load)
-                        InfoRow(stringResource(R.string.node_detail_net_traffic), traffic)
-                        InfoRow(stringResource(R.string.node_detail_uptime), formatUptime(node.uptime))
-                    }
-                    ServerUsage(node, spacing = 10.dp, modifier = Modifier.weight(1f))
-                }
-            } else {
-                ServerPlatform(node)
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(8.dp))
-                InfoRow(stringResource(R.string.node_detail_cpu), cpu)
-                ServerUsage(node, spacing = 6.dp)
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(8.dp))
-                InfoRow(stringResource(R.string.node_detail_net_traffic), traffic)
-                InfoRow(stringResource(R.string.node_detail_load), load)
-                InfoRow(stringResource(R.string.node_detail_uptime), formatUptime(node.uptime))
-            }
+            ServerPlatform(node)
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            Spacer(modifier = Modifier.height(8.dp))
+            InfoRow(stringResource(R.string.node_detail_cpu), cpu)
+            ServerUsage(node)
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            Spacer(modifier = Modifier.height(8.dp))
+            InfoRow(stringResource(R.string.node_detail_net_traffic), traffic)
+            InfoRow(stringResource(R.string.node_detail_load), load)
+            InfoRow(stringResource(R.string.node_detail_uptime), formatUptime(node.uptime))
         }
     }
 }
@@ -104,17 +84,17 @@ internal fun ServerInfoCard(node: Node) {
 @Composable
 private fun ServerPlatform(node: Node) {
     InfoRow(stringResource(R.string.node_detail_os), node.os)
-    if (node.arch.isNotBlank()) {
-        InfoRow(
-                stringResource(R.string.node_detail_platform),
-                "${node.virtualization} / ${node.arch}"
-        )
+    val platformAndArch = listOf(node.virtualization.trim(), node.arch.trim())
+            .filter { it.isNotEmpty() }
+            .joinToString(" / ")
+    if (platformAndArch.isNotEmpty()) {
+        InfoRow(stringResource(R.string.node_detail_platform), platformAndArch)
     }
 }
 
 @Composable
-private fun ServerUsage(node: Node, spacing: Dp, modifier: Modifier = Modifier) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
+private fun ServerUsage(node: Node) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         UsageBar(
                 label = stringResource(R.string.node_detail_cpu_usage),
                 percent = node.cpuUsage,

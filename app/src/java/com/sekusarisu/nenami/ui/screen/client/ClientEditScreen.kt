@@ -36,7 +36,6 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.soundClick
 import org.koin.core.parameter.parametersOf
 
@@ -65,28 +64,28 @@ class ClientEditScreen(private val uuid: String) : Screen {
             val modifier = Modifier.padding(padding)
             if (state.isLoading) {
                 LoadingPane(modifier)
-            } else {
-                AdaptiveContentPane(modifier = modifier, maxWidth = 840.dp) {
-                    if (state.error != null) {
-                        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                            Text(state.error.orEmpty())
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = soundClick { viewModel.onEvent(ClientEditContract.Event.Retry) }) {
-                                Text(stringResource(R.string.action_retry))
-                            }
-                        }
-                    } else {
-                        ClientEditForm(state, viewModel::onEvent)
+            } else if (state.error != null) {
+                Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
+                    Text(state.error.orEmpty())
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = soundClick { viewModel.onEvent(ClientEditContract.Event.Retry) }) {
+                        Text(stringResource(R.string.action_retry))
                     }
                 }
+            } else {
+                ClientEditForm(state, viewModel::onEvent, modifier)
             }
         }
     }
 }
 
 @Composable
-private fun ClientEditForm(state: ClientEditContract.State, onEvent: (ClientEditContract.Event) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
+private fun ClientEditForm(
+    state: ClientEditContract.State,
+    onEvent: (ClientEditContract.Event) -> Unit,
+    modifier: Modifier
+) {
+    Column(modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
         EditTextField(stringResource(R.string.client_edit_name), state.draft.name) {
             onEvent(ClientEditContract.Event.TextChanged(ClientEditContract.TextField.NAME, it))
         }

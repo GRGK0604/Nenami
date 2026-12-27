@@ -54,9 +54,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.AuthType
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.nodelist.NodeListScreen
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.soundClick
 import org.koin.core.parameter.parametersOf
 
@@ -118,7 +116,6 @@ fun AddServerContent(
     onEvent: (ServerContract.Event) -> Unit,
     onBack: () -> Unit
 ) {
-    val tabletLandscape = isTabletLandscape()
     Scaffold(
             topBar = {
                 TopAppBar(
@@ -142,17 +139,13 @@ fun AddServerContent(
                 )
             }
     ) { innerPadding ->
-        AdaptiveContentPane(
-                modifier = Modifier.padding(innerPadding),
-                maxWidth = if (tabletLandscape) 900.dp else 840.dp
+        Column(
+                modifier =
+                        Modifier.fillMaxSize().padding(innerPadding)
+                                .padding(horizontal = 16.dp)
+                                .verticalScroll(rememberScrollState())
         ) {
-            Column(
-                    modifier =
-                            Modifier.fillMaxSize()
-                                    .padding(horizontal = 16.dp)
-                                    .verticalScroll(rememberScrollState())
-            ) {
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedTextField(
                     value = state.name,
@@ -186,215 +179,237 @@ fun AddServerContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 认证模式切换
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                        selected = state.authType == AuthType.PASSWORD,
-                        onClick =
-                                soundClick {
-                                    onEvent(
-                                            ServerContract.Event.UpdateAuthType(AuthType.PASSWORD)
-                                    )
-                                },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-                ) {
-                    Text(stringResource(R.string.auth_type_password))
-                }
-                SegmentedButton(
-                        selected = state.authType == AuthType.PAT,
-                        onClick =
-                                soundClick {
-                                    onEvent(
-                                            ServerContract.Event.UpdateAuthType(AuthType.PAT)
-                                    )
-                                },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-                ) {
-                    Text(stringResource(R.string.auth_type_pat))
-                }
-                SegmentedButton(
-                        selected = state.authType == AuthType.GUEST,
-                        onClick =
-                                soundClick {
-                                    onEvent(
-                                            ServerContract.Event.UpdateAuthType(AuthType.GUEST)
-                                    )
-                                },
-                        shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-                ) {
-                    Text(stringResource(R.string.auth_type_guest))
-                }
-            }
+            ServerAuthSelector(state, onEvent)
+            Spacer(modifier = Modifier.height(16.dp))
+            ServerCredentials(state, onEvent)
+            Spacer(modifier = Modifier.height(24.dp))
+            ServerConnectionTest(state, onEvent)
+            Spacer(modifier = Modifier.height(24.dp))
+            SaveServerButton(state, onEvent)
+            Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+}
+
+@Composable
+private fun ServerAuthSelector(
+    state: ServerContract.AddState,
+    onEvent: (ServerContract.Event) -> Unit
+) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        SegmentedButton(
+                selected = state.authType == AuthType.PASSWORD,
+                onClick =
+                        soundClick {
+                            onEvent(
+                                    ServerContract.Event.UpdateAuthType(AuthType.PASSWORD)
+                            )
+                        },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
+        ) {
+            Text(stringResource(R.string.auth_type_password))
+        }
+        SegmentedButton(
+                selected = state.authType == AuthType.PAT,
+                onClick =
+                        soundClick {
+                            onEvent(
+                                    ServerContract.Event.UpdateAuthType(AuthType.PAT)
+                            )
+                        },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
+        ) {
+            Text(stringResource(R.string.auth_type_pat))
+        }
+        SegmentedButton(
+                selected = state.authType == AuthType.GUEST,
+                onClick =
+                        soundClick {
+                            onEvent(
+                                    ServerContract.Event.UpdateAuthType(AuthType.GUEST)
+                            )
+                        },
+                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
+        ) {
+            Text(stringResource(R.string.auth_type_guest))
+        }
+    }
+}
+
+@Composable
+private fun ServerCredentials(
+    state: ServerContract.AddState,
+    onEvent: (ServerContract.Event) -> Unit
+) {
+    AnimatedVisibility(visible = state.authType == AuthType.PASSWORD) {
+        Column {
+            OutlinedTextField(
+                    value = state.username,
+                    onValueChange = {
+                        onEvent(ServerContract.Event.UpdateUsername(it))
+                    },
+                    label = {
+                        Text(stringResource(R.string.add_server_username_label))
+                    },
+                    placeholder = {
+                        Text(stringResource(R.string.add_server_username_hint))
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Default.Person, contentDescription = null)
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 根据认证模式显示不同的输入字段
-            AnimatedVisibility(visible = state.authType == AuthType.PASSWORD) {
-                Column {
-                    OutlinedTextField(
-                            value = state.username,
-                            onValueChange = {
-                                onEvent(ServerContract.Event.UpdateUsername(it))
-                            },
-                            label = {
-                                Text(stringResource(R.string.add_server_username_label))
-                            },
-                            placeholder = {
-                                Text(stringResource(R.string.add_server_username_hint))
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Person, contentDescription = null)
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    OutlinedTextField(
-                            value = state.password,
-                            onValueChange = {
-                                onEvent(ServerContract.Event.UpdatePassword(it))
-                            },
-                            label = {
-                                Text(stringResource(R.string.add_server_password_label))
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Lock, contentDescription = null)
-                            },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions =
-                                    KeyboardOptions(
-                                            keyboardType = KeyboardType.Password,
-                                            imeAction = ImeAction.Done
-                                    )
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = state.authType == AuthType.PAT) {
-                OutlinedTextField(
-                        value = state.pat,
-                        onValueChange = {
-                            onEvent(ServerContract.Event.UpdatePat(it))
-                        },
-                        label = { Text(stringResource(R.string.add_server_pat_label)) },
-                        leadingIcon = {
-                            Icon(Icons.Default.VpnKey, contentDescription = null)
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions =
-                                KeyboardOptions(
-                                        keyboardType = KeyboardType.Password,
-                                        imeAction = ImeAction.Done
-                                )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            val testEnabled =
-                    !state.isTesting &&
-                            state.baseUrl.isNotBlank() &&
-                            when (state.authType) {
-                                AuthType.PASSWORD ->
-                                        state.username.isNotBlank() && state.password.isNotBlank()
-                                AuthType.PAT -> state.pat.isNotBlank()
-                                AuthType.GUEST -> true
-                            }
-
-            FilledTonalButton(
-                    onClick = soundClick { onEvent(ServerContract.Event.TestConnection) },
-                    enabled = testEnabled,
-                    modifier = Modifier.fillMaxWidth()
-            ) {
-                if (state.isTesting) {
-                    CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(Icons.Default.Wifi, contentDescription = null)
-                }
-                Spacer(modifier = Modifier.padding(horizontal = 8.dp))
-                Text(stringResource(R.string.add_server_test_connection))
-            }
-
-            state.testResult?.let { result ->
-                Spacer(modifier = Modifier.height(12.dp))
-                Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors =
-                                CardDefaults.cardColors(
-                                        containerColor =
-                                                MaterialTheme.colorScheme.primaryContainer
-                                )
-                ) {
-                    Text(
-                            text = result,
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
-            state.testError?.let { error ->
-                Spacer(modifier = Modifier.height(12.dp))
-                Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors =
-                                CardDefaults.cardColors(
-                                        containerColor =
-                                                MaterialTheme.colorScheme.errorContainer
-                                )
-                ) {
-                    Text(
-                            text = error,
-                            modifier = Modifier.padding(16.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            val saveEnabled =
-                    !state.isSaving &&
-                            state.name.isNotBlank() &&
-                            state.baseUrl.isNotBlank() &&
-                            when (state.authType) {
-                                AuthType.PASSWORD ->
-                                        state.username.isNotBlank() && state.password.isNotBlank()
-                                AuthType.PAT -> state.pat.isNotBlank()
-                                AuthType.GUEST -> true
-                            }
-
-            Button(
-                    onClick = soundClick { onEvent(ServerContract.Event.SaveServer) },
-                    enabled = saveEnabled,
-                    modifier = Modifier.fillMaxWidth()
-            ) {
-                if (state.isSaving) {
-                    CircularProgressIndicator(
-                            modifier = Modifier.height(20.dp),
-                            strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(Icons.Default.Save, contentDescription = null)
-                }
-                Spacer(modifier = Modifier.padding(horizontal = 8.dp))
-                Text(stringResource(R.string.action_save))
-            }
-
-                Spacer(modifier = Modifier.height(32.dp))
-            }
+            OutlinedTextField(
+                    value = state.password,
+                    onValueChange = {
+                        onEvent(ServerContract.Event.UpdatePassword(it))
+                    },
+                    label = {
+                        Text(stringResource(R.string.add_server_password_label))
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Default.Lock, contentDescription = null)
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions =
+                            KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = ImeAction.Done
+                            )
+            )
         }
+    }
+
+    AnimatedVisibility(visible = state.authType == AuthType.PAT) {
+        OutlinedTextField(
+                value = state.pat,
+                onValueChange = {
+                    onEvent(ServerContract.Event.UpdatePat(it))
+                },
+                label = { Text(stringResource(R.string.add_server_pat_label)) },
+                leadingIcon = {
+                    Icon(Icons.Default.VpnKey, contentDescription = null)
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions =
+                        KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done
+                        )
+        )
+    }
+}
+
+@Composable
+private fun ServerConnectionTest(
+    state: ServerContract.AddState,
+    onEvent: (ServerContract.Event) -> Unit
+) {
+    val testEnabled =
+            !state.isTesting &&
+                    state.baseUrl.isNotBlank() &&
+                    when (state.authType) {
+                        AuthType.PASSWORD ->
+                                state.username.isNotBlank() && state.password.isNotBlank()
+                        AuthType.PAT -> state.pat.isNotBlank()
+                        AuthType.GUEST -> true
+                    }
+
+    FilledTonalButton(
+            onClick = soundClick { onEvent(ServerContract.Event.TestConnection) },
+            enabled = testEnabled,
+            modifier = Modifier.fillMaxWidth()
+    ) {
+        if (state.isTesting) {
+            CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp
+            )
+        } else {
+            Icon(Icons.Default.Wifi, contentDescription = null)
+        }
+        Spacer(modifier = Modifier.padding(horizontal = 8.dp))
+        Text(stringResource(R.string.add_server_test_connection))
+    }
+
+    state.testResult?.let { result ->
+        Spacer(modifier = Modifier.height(12.dp))
+        Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                        CardDefaults.cardColors(
+                                containerColor =
+                                        MaterialTheme.colorScheme.primaryContainer
+                        )
+        ) {
+            Text(
+                    text = result,
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+
+    state.testError?.let { error ->
+        Spacer(modifier = Modifier.height(12.dp))
+        Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                        CardDefaults.cardColors(
+                                containerColor =
+                                        MaterialTheme.colorScheme.errorContainer
+                        )
+        ) {
+            Text(
+                    text = error,
+                    modifier = Modifier.padding(16.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}
+
+@Composable
+private fun SaveServerButton(
+    state: ServerContract.AddState,
+    onEvent: (ServerContract.Event) -> Unit
+) {
+    val saveEnabled =
+            !state.isSaving &&
+                    state.name.isNotBlank() &&
+                    state.baseUrl.isNotBlank() &&
+                    when (state.authType) {
+                        AuthType.PASSWORD ->
+                                state.username.isNotBlank() && state.password.isNotBlank()
+                        AuthType.PAT -> state.pat.isNotBlank()
+                        AuthType.GUEST -> true
+                    }
+
+    Button(
+            onClick = soundClick { onEvent(ServerContract.Event.SaveServer) },
+            enabled = saveEnabled,
+            modifier = Modifier.fillMaxWidth()
+    ) {
+        if (state.isSaving) {
+            CircularProgressIndicator(
+                    modifier = Modifier.height(20.dp),
+                    strokeWidth = 2.dp
+            )
+        } else {
+            Icon(Icons.Default.Save, contentDescription = null)
+        }
+        Spacer(modifier = Modifier.padding(horizontal = 8.dp))
+        Text(stringResource(R.string.action_save))
     }
 }

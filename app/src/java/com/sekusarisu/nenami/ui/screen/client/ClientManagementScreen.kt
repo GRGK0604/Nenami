@@ -43,7 +43,6 @@ import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.soundClick
 import com.sekusarisu.nenami.ui.screen.terminal.SshTerminalScreen
 import kotlinx.coroutines.flow.merge
@@ -198,13 +197,11 @@ internal fun ErrorPane(
     modifier: Modifier,
     onRetry: () -> Unit
 ) {
-    AdaptiveContentPane(modifier = modifier, maxWidth = 920.dp) {
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Text(text = error, color = MaterialTheme.colorScheme.error)
-            Spacer(modifier = Modifier.height(16.dp))
-            OutlinedButton(onClick = soundClick { onRetry() }) {
-                Text(stringResource(R.string.action_retry))
-            }
+    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
+        Text(text = error, color = MaterialTheme.colorScheme.error)
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedButton(onClick = soundClick { onRetry() }) {
+            Text(stringResource(R.string.action_retry))
         }
     }
 }

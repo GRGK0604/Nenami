@@ -60,7 +60,7 @@ val appModule = module {
 
     // ─── Preferences ───
     single { UserPreferencesRepository(androidContext()) }
-    single { ConfigBackupManager(androidContext(), get(), get()) }
+    single { ConfigBackupManager(androidContext(), get()) }
 
     // ─── Remote Service ───
     single { NezhaApi(get()) }

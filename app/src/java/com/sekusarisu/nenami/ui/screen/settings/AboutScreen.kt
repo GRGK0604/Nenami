@@ -47,8 +47,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.BuildConfig
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
+import com.sekusarisu.nenami.data.remote.dto.UpdateInfoDto
 import com.sekusarisu.nenami.ui.screen.soundClick
 
 class AboutScreen : Screen {
@@ -62,7 +61,6 @@ class AboutScreen : Screen {
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         val viewModel = koinScreenModel<AboutViewModel>()
         val state by viewModel.state.collectAsState()
-        val tabletLandscape = isTabletLandscape()
 
         LaunchedEffect(Unit) {
             viewModel.effect.collect { effect ->
@@ -92,81 +90,83 @@ class AboutScreen : Screen {
                     )
                 }
         ) { innerPadding ->
-            AdaptiveContentPane(
-                    modifier = Modifier.padding(innerPadding),
-                    maxWidth = if (tabletLandscape) 860.dp else 760.dp
-            ) {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    item {
-                        AboutItem(
-                                icon = Icons.Default.Code,
-                                title = stringResource(R.string.about_github),
-                                subtitle = stringResource(R.string.about_github_desc),
-                                onClick = soundClick {
-                                    uriHandler.openUri("https://github.com/GRGK0604/Nenami")
-                                }
-                        )
-                    }
-                    item {
-                        AboutItem(
-                                icon = Icons.Default.Info,
-                                title = stringResource(R.string.about_version),
-                                subtitle = BuildConfig.VERSION_NAME
-                        )
-                    }
-                    item {
-                        AboutItemWithLoading(
-                                icon = Icons.Default.SystemUpdateAlt,
-                                title = stringResource(R.string.update_check),
-                                subtitle = stringResource(R.string.update_check_desc),
-                                isLoading = state.isCheckingUpdate,
-                                onClick = soundClick { viewModel.onEvent(AboutEvent.CheckForUpdate) }
-                        )
-                    }
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                item {
+                    AboutItem(
+                            icon = Icons.Default.Code,
+                            title = stringResource(R.string.about_github),
+                            subtitle = stringResource(R.string.about_github_desc),
+                            onClick = soundClick {
+                                uriHandler.openUri("https://github.com/GRGK0604/Nenami")
+                            }
+                    )
+                }
+                item {
+                    AboutItem(
+                            icon = Icons.Default.Info,
+                            title = stringResource(R.string.about_version),
+                            subtitle = BuildConfig.VERSION_NAME
+                    )
+                }
+                item {
+                    AboutItemWithLoading(
+                            icon = Icons.Default.SystemUpdateAlt,
+                            title = stringResource(R.string.update_check),
+                            subtitle = stringResource(R.string.update_check_desc),
+                            isLoading = state.isCheckingUpdate,
+                            onClick = soundClick { viewModel.onEvent(AboutEvent.CheckForUpdate) }
+                    )
                 }
             }
         }
 
-        if (state.showUpdateDialog && state.updateInfo != null) {
-            val info = state.updateInfo!!
-            AlertDialog(
-                    onDismissRequest = { viewModel.onEvent(AboutEvent.DismissUpdateDialog) },
-                    title = { Text(stringResource(R.string.update_available_title)) },
-                    text = {
-                        Column {
-                            Text(
-                                    text = stringResource(R.string.update_new_version, info.versionName),
-                                    style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                    text = stringResource(R.string.update_changelog),
-                                    style = MaterialTheme.typography.titleSmall
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                    text = info.changelog,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            viewModel.onEvent(AboutEvent.DismissUpdateDialog)
-                            uriHandler.openUri(info.downloadUrl)
-                        }) {
-                            Text(stringResource(R.string.update_download))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { viewModel.onEvent(AboutEvent.DismissUpdateDialog) }) {
-                            Text(stringResource(R.string.update_later))
-                        }
-                    }
-            )
+        if (state.showUpdateDialog) {
+            state.updateInfo?.let { info ->
+                UpdateDialog(info) { viewModel.onEvent(AboutEvent.DismissUpdateDialog) }
+            }
         }
     }
+}
+
+@Composable
+private fun UpdateDialog(info: UpdateInfoDto, onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+            onDismissRequest = { onDismiss() },
+            title = { Text(stringResource(R.string.update_available_title)) },
+            text = {
+                Column {
+                    Text(
+                            text = stringResource(R.string.update_new_version, info.versionName),
+                            style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                            text = stringResource(R.string.update_changelog),
+                            style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                            text = info.changelog,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDismiss()
+                    uriHandler.openUri(info.downloadUrl)
+                }) {
+                    Text(stringResource(R.string.update_download))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onDismiss() }) {
+                    Text(stringResource(R.string.update_later))
+                }
+            }
+    )
 }
 
 @Composable

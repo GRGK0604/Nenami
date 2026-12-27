@@ -95,14 +95,10 @@ class SettingsViewModel(
         setState { copy(isBackupInProgress = true) }
         screenModelScope.launch {
             try {
-                val summary = configBackupManager.exportToUri(uri)
+                val serverCount = configBackupManager.exportToUri(uri)
                 sendEffect(
                         SettingsEffect.ShowToast(
-                                context.getString(
-                                        R.string.settings_export_success,
-                                        summary.serverCount,
-                                        summary.snippetCount
-                                )
+                                context.getString(R.string.settings_export_success, serverCount)
                         )
                 )
             } catch (e: Exception) {
@@ -131,19 +127,16 @@ class SettingsViewModel(
                                 context.getString(
                                         R.string.settings_import_success,
                                         summary.addedServerCount,
-                                        summary.updatedServerCount,
-                                        summary.addedSnippetCount,
-                                        summary.updatedSnippetCount
+                                        summary.updatedServerCount
                                 )
                         )
                 )
-                if (summary.skippedServerCount > 0 || summary.skippedSnippetCount > 0) {
+                if (summary.skippedServerCount > 0) {
                     sendEffect(
                             SettingsEffect.ShowToast(
                                     context.getString(
                                             R.string.settings_import_skipped,
-                                            summary.skippedServerCount,
-                                            summary.skippedSnippetCount
+                                            summary.skippedServerCount
                                     )
                             )
                     )

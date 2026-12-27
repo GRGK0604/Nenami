@@ -12,10 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -58,9 +56,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.ServerInstance
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import com.sekusarisu.nenami.ui.screen.nodelist.NodeListScreen
-import com.sekusarisu.nenami.ui.screen.isTabletLandscape
 import com.sekusarisu.nenami.ui.screen.settings.SettingsHubScreen
 import com.sekusarisu.nenami.ui.screen.soundClick
 
@@ -78,7 +74,6 @@ class ServerListScreen : Screen {
         val state by viewModel.state.collectAsState()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
-        val tabletLandscape = isTabletLandscape()
 
         // 处理副作用
         LaunchedEffect(Unit) {
@@ -131,12 +126,7 @@ class ServerListScreen : Screen {
                     ) { CircularProgressIndicator() }
                 }
                 state.servers.isEmpty() -> {
-                    AdaptiveContentPane(
-                            modifier = Modifier.padding(innerPadding),
-                            maxWidth = 760.dp
-                    ) {
-                        EmptyState(modifier = Modifier.fillMaxSize())
-                    }
+                    EmptyState(modifier = Modifier.fillMaxSize().padding(innerPadding))
                 }
                 else -> {
                     ServerList(
@@ -144,8 +134,7 @@ class ServerListScreen : Screen {
                             onSelect = { viewModel.onEvent(ServerContract.Event.SelectServer(it)) },
                             onDelete = { viewModel.onEvent(ServerContract.Event.DeleteServer(it)) },
                             onEdit = { navigator.push(AddServerScreen(it)) },
-                            modifier = Modifier.fillMaxSize().padding(innerPadding),
-                            isTabletLandscape = tabletLandscape
+                            modifier = Modifier.fillMaxSize().padding(innerPadding)
                     )
                 }
             }
@@ -187,29 +176,22 @@ private fun ServerList(
         onSelect: (Long) -> Unit,
         onDelete: (Long) -> Unit,
         onEdit: (Long) -> Unit,
-        modifier: Modifier = Modifier,
-        isTabletLandscape: Boolean
+        modifier: Modifier = Modifier
 ) {
-    AdaptiveContentPane(modifier = modifier, maxWidth = if (isTabletLandscape) 1280.dp else 840.dp) {
-        LazyVerticalGrid(
-                columns =
-                        if (isTabletLandscape) GridCells.Adaptive(minSize = 320.dp)
-                        else GridCells.Fixed(1),
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(modifier = Modifier.height(4.dp)) }
-            items(servers, key = { it.id }) { server ->
-                ServerCard(
-                        server = server,
-                        onSelect = { onSelect(server.id) },
-                        onDelete = { onDelete(server.id) },
-                        onEdit = { onEdit(server.id) }
-                )
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(modifier = Modifier.height(80.dp)) }
+    LazyColumn(
+        modifier = modifier.padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item { Spacer(modifier = Modifier.height(4.dp)) }
+        items(servers, key = { it.id }) { server ->
+            ServerCard(
+                    server = server,
+                    onSelect = { onSelect(server.id) },
+                    onDelete = { onDelete(server.id) },
+                    onEdit = { onEdit(server.id) }
+            )
         }
+        item { Spacer(modifier = Modifier.height(80.dp)) }
     }
 }
 
@@ -234,72 +216,7 @@ internal fun ServerCard(
                         CardDefaults.cardColors()
                     }
     ) {
-        Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                    imageVector = Icons.Default.Dns,
-                    contentDescription = null,
-                    tint =
-                            if (server.isActive) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                    modifier = Modifier.size(40.dp)
-            )
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                        text = server.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color =
-                                if (server.isActive) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                        text = server.baseUrl,
-                        style = MaterialTheme.typography.bodySmall,
-                        color =
-                                if (server.isActive) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (server.isActive) {
-                Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = stringResource(R.string.server_active_badge),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            IconButton(onClick = soundClick { onEdit() }) {
-                Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.action_edit),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = soundClick { showDeleteDialog = true }) {
-                Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.action_delete),
-                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
-                )
-            }
-        }
+        ServerCardContent(server, onEdit, onRequestDelete = { showDeleteDialog = true })
     }
 
     if (showDeleteDialog) {
@@ -326,5 +243,75 @@ internal fun ServerCard(
                     }
                 }
         )
+    }
+}
+
+@Composable
+private fun ServerCardContent(server: ServerInstance, onEdit: () -> Unit, onRequestDelete: () -> Unit) {
+    Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+                imageVector = Icons.Default.Dns,
+                contentDescription = null,
+                tint =
+                        if (server.isActive) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                modifier = Modifier.size(40.dp)
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                    text = server.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color =
+                            if (server.isActive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                    text = server.baseUrl,
+                    style = MaterialTheme.typography.bodySmall,
+                    color =
+                            if (server.isActive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (server.isActive) {
+            Icon(
+                    imageVector = Icons.Default.CheckCircle,
+                    contentDescription = stringResource(R.string.server_active_badge),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        IconButton(onClick = soundClick { onEdit() }) {
+            Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.action_edit),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = soundClick(onRequestDelete)) {
+            Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.action_delete),
+                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
+            )
+        }
     }
 }

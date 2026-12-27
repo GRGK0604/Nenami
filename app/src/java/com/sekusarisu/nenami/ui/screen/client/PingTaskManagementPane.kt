@@ -35,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.PingTaskType
-import com.sekusarisu.nenami.ui.screen.AdaptiveContentPane
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -57,30 +56,28 @@ internal fun PingTaskManagementPane(
                 onRefresh = onRefresh,
                 modifier = modifier.fillMaxSize()
             ) {
-                AdaptiveContentPane(modifier = Modifier.fillMaxSize(), maxWidth = 920.dp) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp)
-                    ) {
-                        PingTaskSearch(state, onEvent)
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp)
+                ) {
+                    PingTaskSearch(state, onEvent)
 
-                        when (state.currentView) {
-                            PingTaskManagementContract.ContentView.TASKS -> {
-                                TaskViewSection(
-                                    state = state,
-                                    onEvent = onEvent,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            PingTaskManagementContract.ContentView.SERVERS -> {
-                                ServerViewSection(
-                                    state = state,
-                                    onEvent = onEvent,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
+                    when (state.currentView) {
+                        PingTaskManagementContract.ContentView.TASKS -> {
+                            TaskViewSection(
+                                state = state,
+                                onEvent = onEvent,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        PingTaskManagementContract.ContentView.SERVERS -> {
+                            ServerViewSection(
+                                state = state,
+                                onEvent = onEvent,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
