@@ -77,7 +77,7 @@ class ServerListViewModel(private val repository: ServerRepository, private val 
 
 /** 添加/编辑实例 ViewModel */
 class AddServerViewModel(
-        private val editServerId: Long?,
+        editServerId: Long?,
         private val repository: ServerRepository,
         private val context: Context
 ) :
@@ -124,12 +124,6 @@ class AddServerViewModel(
         authType = authType,
         pat = pat.trim().takeIf { authType == AuthType.PAT }
     )
-
-    private fun ServerContract.AddState.hasCredentials() = baseUrl.isNotBlank() && when (authType) {
-        AuthType.GUEST -> true
-        AuthType.PAT -> pat.isNotBlank()
-        AuthType.PASSWORD -> username.isNotBlank() && password.isNotBlank()
-    }
 
     private fun testConnection() {
         val state = currentState

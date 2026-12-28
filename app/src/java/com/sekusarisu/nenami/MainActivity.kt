@@ -130,9 +130,6 @@ class MainActivity : AppCompatActivity() {
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 onError()
             }
-            override fun onAuthenticationFailed() {
-                // 生物识别不匹配，弹窗保持打开，不关闭应用
-            }
         }
         val biometricPrompt = BiometricPrompt(this, executor, callback)
         val promptInfo = BiometricPrompt.PromptInfo.Builder()

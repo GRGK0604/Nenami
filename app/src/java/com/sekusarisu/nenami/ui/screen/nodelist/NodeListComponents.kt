@@ -12,20 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -78,8 +73,8 @@ internal fun OverviewCard(
         totalNetOut: Long,
         totalTrafficUp: Long,
         totalTrafficDown: Long,
-        statusFilter: NodeListContract.StatusFilter = NodeListContract.StatusFilter.ALL,
-        onStatusFilterSelected: (NodeListContract.StatusFilter) -> Unit = {}
+        statusFilter: NodeListContract.StatusFilter,
+        onStatusFilterSelected: (NodeListContract.StatusFilter) -> Unit
 ) {
     Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -147,19 +142,15 @@ private fun StatItem(
         label: String,
         value: String,
         color: Color,
-        isSelected: Boolean = false,
-        onClick: (() -> Unit)? = null
+        isSelected: Boolean,
+        onClick: () -> Unit
 ) {
     val bgColor = if (isSelected) color.copy(alpha = 0.15f) else Color.Transparent
     val contentModifier =
-            if (onClick != null) {
-                Modifier.clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onClick)
-                        .background(bgColor, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-            } else {
-                Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            }
+            Modifier.clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onClick)
+                    .background(bgColor, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
     Column(
             modifier = contentModifier,
             horizontalAlignment = Alignment.CenterHorizontally
@@ -234,54 +225,10 @@ internal fun GroupFilterRow(
 }
 
 @Composable
-internal fun LoadingContent(modifier: Modifier = Modifier) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator()
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                    text = stringResource(R.string.node_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ErrorContent(error: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                    imageVector = Icons.Default.ErrorOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                    text = error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            OutlinedButton(onClick = soundClick { onRetry() }) {
-                Icon(Icons.Default.Refresh, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.action_retry))
-            }
-        }
-    }
-}
-
-@Composable
 internal fun EmptyNodeList(
         hasSearchQuery: Boolean,
         hasGroupFilter: Boolean,
-        hasStatusFilter: Boolean = false
+        hasStatusFilter: Boolean
 ) {
     Box(
             modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),

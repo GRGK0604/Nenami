@@ -49,7 +49,7 @@ internal fun PingTaskManagementPane(
 ) {
     when {
         state.isLoading -> LoadingPane(modifier)
-        state.error != null -> ErrorPane(state.error.orEmpty(), modifier, onRefresh)
+        state.error != null -> ErrorPane(state.error, modifier, onRefresh)
         else -> {
             PullToRefreshBox(
                 isRefreshing = refreshingClients || state.isRefreshing,

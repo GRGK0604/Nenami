@@ -24,7 +24,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,15 +35,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.R
+import com.sekusarisu.nenami.ui.screen.NodeErrorContent
+import com.sekusarisu.nenami.ui.screen.NodeLoadingContent
 import com.sekusarisu.nenami.ui.screen.client.ClientManagementScreen
 import com.sekusarisu.nenami.ui.screen.nodedetail.NodeDetailScreen
 import com.sekusarisu.nenami.ui.screen.server.AddServerScreen
@@ -61,25 +60,11 @@ class NodeListScreen : Screen {
         val state by viewModel.state.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
-        val lifecycleOwner = LocalLifecycleOwner.current
         var isAllExpanded by remember { mutableStateOf(true) }
 
-        DisposableEffect(lifecycleOwner, viewModel) {
-            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                viewModel.onScreenStarted()
-            }
-            val observer = LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_START -> viewModel.onScreenStarted()
-                    Lifecycle.Event.ON_STOP -> viewModel.onScreenStopped()
-                    else -> Unit
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-                viewModel.onScreenStopped()
-            }
+        LifecycleStartEffect(viewModel) {
+            viewModel.onScreenStarted()
+            onStopOrDispose { viewModel.onScreenStopped() }
         }
 
         val navigateBack = remember(navigator) {
@@ -155,10 +140,10 @@ internal fun NodeListScaffoldContent(
     ) { innerPadding ->
         when {
             state.isLoading -> {
-                LoadingContent(modifier = Modifier.fillMaxSize().padding(innerPadding))
+                NodeLoadingContent(R.string.node_loading, modifier = Modifier.fillMaxSize().padding(innerPadding))
             }
             state.error != null -> {
-                ErrorContent(
+                NodeErrorContent(
                         error = state.error,
                         onRetry = onRetry,
                         modifier = Modifier.fillMaxSize().padding(innerPadding)

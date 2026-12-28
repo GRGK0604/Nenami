@@ -23,6 +23,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.Zoom
@@ -48,7 +49,7 @@ internal fun PingTaskChart(
         task: PingTask,
         values: List<Double>,
         timestamps: List<Long>,
-        chartAnimationEnabled: Boolean = true
+        chartAnimationEnabled: Boolean
 ) {
     Column {
         Row(
@@ -78,29 +79,41 @@ internal fun PingTaskChart(
         val yAxisFormatter = remember {
             CartesianValueFormatter { _, value, _ -> "%.0fms".format(value) }
         }
-        val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
-
         val pingLine = rememberThemedLine(MaterialTheme.colorScheme.tertiary)
-        CartesianChartHost(
-                chart =
-                        rememberCartesianChart(
-                                rememberLineCartesianLayer(
-                                        LineCartesianLayer.LineProvider.series(pingLine)
-                                ),
-                                startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
-                        ),
+        NodeLineChart(
                 modelProducer = modelProducer,
-                modifier = Modifier.fillMaxWidth().height(140.dp),
-                scrollState = rememberVicoScrollState(scrollEnabled = false),
-                zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
-                animationSpec =
-                        if (chartAnimationEnabled) {
-                            tween(durationMillis = 300, easing = LinearEasing)
-                        } else null,
-                animateIn = chartAnimationEnabled
+                lineProvider = LineCartesianLayer.LineProvider.series(pingLine),
+                timestamps = timestamps,
+                yAxisFormatter = yAxisFormatter,
+                height = 140.dp,
+                chartAnimationEnabled = chartAnimationEnabled
         )
     }
+}
+
+@Composable
+private fun NodeLineChart(
+        modelProducer: CartesianChartModelProducer,
+        lineProvider: LineCartesianLayer.LineProvider,
+        timestamps: List<Long>,
+        yAxisFormatter: CartesianValueFormatter,
+        height: Dp,
+        chartAnimationEnabled: Boolean
+) {
+    val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
+    CartesianChartHost(
+            chart = rememberCartesianChart(
+                    rememberLineCartesianLayer(lineProvider),
+                    startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
+                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
+            ),
+            modelProducer = modelProducer,
+            modifier = Modifier.fillMaxWidth().height(height),
+            scrollState = rememberVicoScrollState(scrollEnabled = false),
+            zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
+            animationSpec = if (chartAnimationEnabled) tween(durationMillis = 300, easing = LinearEasing) else null,
+            animateIn = chartAnimationEnabled
+    )
 }
 
 @Composable
@@ -130,7 +143,7 @@ internal fun ChartCard(
         timestamps: List<Long>,
         color: Color,
         suffix: String,
-        chartAnimationEnabled: Boolean = true
+        chartAnimationEnabled: Boolean
 ) {
     val themedLine = rememberThemedLine(color)
     Column {
@@ -160,26 +173,13 @@ internal fun ChartCard(
                     remember(suffix) {
                         CartesianValueFormatter { _, value, _ -> "%.0f".format(value) + suffix }
                     }
-            val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
-
-            CartesianChartHost(
-                    chart =
-                            rememberCartesianChart(
-                                    rememberLineCartesianLayer(
-                                            LineCartesianLayer.LineProvider.series(themedLine)
-                                    ),
-                                    startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
-                            ),
+            NodeLineChart(
                     modelProducer = modelProducer,
-                    modifier = Modifier.fillMaxWidth().height(160.dp),
-                    scrollState = rememberVicoScrollState(scrollEnabled = false),
-                    zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
-                    animationSpec =
-                            if (chartAnimationEnabled) {
-                                tween(durationMillis = 300, easing = LinearEasing)
-                            } else null,
-                    animateIn = chartAnimationEnabled
+                    lineProvider = LineCartesianLayer.LineProvider.series(themedLine),
+                    timestamps = timestamps,
+                    yAxisFormatter = yAxisFormatter,
+                    height = 160.dp,
+                    chartAnimationEnabled = chartAnimationEnabled
             )
         } else {
             Box(
@@ -202,8 +202,7 @@ internal fun ConnectionChartCard(
         tcpData: List<Int>,
         udpData: List<Int>,
         timestamps: List<Long>,
-        suffix: String,
-        chartAnimationEnabled: Boolean = true
+        chartAnimationEnabled: Boolean
 ) {
     val tcpLine = rememberThemedLine(MaterialTheme.colorScheme.primary)
     val udpLine = rememberThemedLine(MaterialTheme.colorScheme.tertiary)
@@ -221,13 +220,13 @@ internal fun ConnectionChartCard(
             Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                            append("TCP " + tcpData.last().toString() + suffix)
+                            append("TCP " + tcpData.last())
                         }
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                             append(" / ")
                         }
                         withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary)) {
-                            append("UDP " + udpData.last().toString() + suffix)
+                            append("UDP " + udpData.last())
                         }
                     },
                     style = MaterialTheme.typography.labelMedium
@@ -246,30 +245,16 @@ internal fun ConnectionChartCard(
                 }
             }
 
-            val yAxisFormatter =
-                    remember(suffix) {
-                        CartesianValueFormatter { _, value, _ -> "%.0f".format(value) + suffix }
-                    }
-            val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
-
-            CartesianChartHost(
-                    chart =
-                            rememberCartesianChart(
-                                    rememberLineCartesianLayer(
-                                            LineCartesianLayer.LineProvider.series(tcpLine, udpLine)
-                                    ),
-                                    startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
-                            ),
+            val yAxisFormatter = remember {
+                CartesianValueFormatter { _, value, _ -> "%.0f".format(value) }
+            }
+            NodeLineChart(
                     modelProducer = modelProducer,
-                    modifier = Modifier.fillMaxWidth().height(160.dp),
-                    scrollState = rememberVicoScrollState(scrollEnabled = false),
-                    zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
-                    animationSpec =
-                            if (chartAnimationEnabled) {
-                                tween(durationMillis = 300, easing = LinearEasing)
-                            } else null,
-                    animateIn = chartAnimationEnabled
+                    lineProvider = LineCartesianLayer.LineProvider.series(tcpLine, udpLine),
+                    timestamps = timestamps,
+                    yAxisFormatter = yAxisFormatter,
+                    height = 160.dp,
+                    chartAnimationEnabled = chartAnimationEnabled
             )
         }
     }
@@ -281,7 +266,7 @@ internal fun NetworkChartCard(
         netInData: List<Double>,
         netOutData: List<Double>,
         timestamps: List<Long>,
-        chartAnimationEnabled: Boolean = true
+        chartAnimationEnabled: Boolean
 ) {
     val upLine = rememberThemedLine(MaterialTheme.colorScheme.primary)
     val downLine = rememberThemedLine(MaterialTheme.colorScheme.tertiary)
@@ -327,26 +312,13 @@ internal fun NetworkChartCard(
             val yAxisFormatter = remember {
                 CartesianValueFormatter { _, value, _ -> formatChartSpeed(value) }
             }
-            val xAxisFormatter = rememberTimeAxisFormatter(timestamps)
-
-            CartesianChartHost(
-                    chart =
-                            rememberCartesianChart(
-                                    rememberLineCartesianLayer(
-                                            LineCartesianLayer.LineProvider.series(upLine, downLine)
-                                    ),
-                                    startAxis = VerticalAxis.rememberStart(valueFormatter = yAxisFormatter),
-                                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = xAxisFormatter)
-                            ),
+            NodeLineChart(
                     modelProducer = modelProducer,
-                    modifier = Modifier.fillMaxWidth().height(160.dp),
-                    scrollState = rememberVicoScrollState(scrollEnabled = false),
-                    zoomState = rememberVicoZoomState(zoomEnabled = false, initialZoom = Zoom.Content),
-                    animationSpec =
-                            if (chartAnimationEnabled) {
-                                tween(durationMillis = 300, easing = LinearEasing)
-                            } else null,
-                    animateIn = chartAnimationEnabled
+                    lineProvider = LineCartesianLayer.LineProvider.series(upLine, downLine),
+                    timestamps = timestamps,
+                    yAxisFormatter = yAxisFormatter,
+                    height = 160.dp,
+                    chartAnimationEnabled = chartAnimationEnabled
             )
         }
     }

@@ -27,7 +27,13 @@ object ServerContract {
             val testError: String? = null,
             val authType: AuthType = AuthType.PASSWORD,
             val pat: String = ""
-    ) : UiState
+    ) : UiState {
+        fun hasCredentials() = baseUrl.isNotBlank() && when (authType) {
+            AuthType.GUEST -> true
+            AuthType.PAT -> pat.isNotBlank()
+            AuthType.PASSWORD -> username.isNotBlank() && password.isNotBlank()
+        }
+    }
 
     // ─── 事件 ───
     sealed interface Event : UiEvent {

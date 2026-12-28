@@ -6,7 +6,6 @@ import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.domain.model.isNezhaPat
 import com.sekusarisu.nenami.domain.model.ServerInstance
 import com.sekusarisu.nenami.domain.repository.ServerRepository
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
@@ -87,8 +86,8 @@ class ConfigBackupManager(
                     activeServerIdToRestore = updated.id
                 }
             } else {
-                val newId = serverRepository.add(normalizedServer.copy(isActive = false))
-                val inserted = normalizedServer.copy(id = newId, isActive = false)
+                val newId = serverRepository.add(normalizedServer)
+                val inserted = normalizedServer.copy(id = newId)
                 existingServersByKey[inserted.mergeKey()] = inserted
                 addedServerCount++
                 if (backupServer.isActive) {

@@ -4,10 +4,10 @@ import android.util.Log
 import com.sekusarisu.nenami.data.remote.dto.UpdateInfoDto
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
-import io.ktor.serialization.kotlinx.json.json
+import io.ktor.http.ContentType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,11 +15,7 @@ import kotlinx.serialization.json.Json
 
 class UpdateCheckService {
 
-    private val httpClient = HttpClient(OkHttp) {
-        install(ContentNegotiation) {
-            json(Json { ignoreUnknownKeys = true })
-        }
-    }
+    private val httpClient = HttpClient(OkHttp)
 
     companion object {
         private const val TAG = "UpdateCheckService"
@@ -34,7 +30,7 @@ class UpdateCheckService {
 
     suspend fun checkForUpdate(): UpdateInfoDto? {
         return try {
-            val response = httpClient.get(UPDATE_URL)
+            val response = httpClient.get(UPDATE_URL) { accept(ContentType.Application.Json) }
             val body = response.bodyAsText()
             json.decodeFromString<UpdateInfoDto>(body)
         } catch (e: Exception) {

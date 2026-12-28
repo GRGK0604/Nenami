@@ -314,15 +314,7 @@ private fun ServerConnectionTest(
     state: ServerContract.AddState,
     onEvent: (ServerContract.Event) -> Unit
 ) {
-    val testEnabled =
-            !state.isTesting &&
-                    state.baseUrl.isNotBlank() &&
-                    when (state.authType) {
-                        AuthType.PASSWORD ->
-                                state.username.isNotBlank() && state.password.isNotBlank()
-                        AuthType.PAT -> state.pat.isNotBlank()
-                        AuthType.GUEST -> true
-                    }
+    val testEnabled = !state.isTesting && state.hasCredentials()
 
     FilledTonalButton(
             onClick = soundClick { onEvent(ServerContract.Event.TestConnection) },
@@ -385,16 +377,7 @@ private fun SaveServerButton(
     state: ServerContract.AddState,
     onEvent: (ServerContract.Event) -> Unit
 ) {
-    val saveEnabled =
-            !state.isSaving &&
-                    state.name.isNotBlank() &&
-                    state.baseUrl.isNotBlank() &&
-                    when (state.authType) {
-                        AuthType.PASSWORD ->
-                                state.username.isNotBlank() && state.password.isNotBlank()
-                        AuthType.PAT -> state.pat.isNotBlank()
-                        AuthType.GUEST -> true
-                    }
+    val saveEnabled = !state.isSaving && state.name.isNotBlank() && state.hasCredentials()
 
     Button(
             onClick = soundClick { onEvent(ServerContract.Event.SaveServer) },

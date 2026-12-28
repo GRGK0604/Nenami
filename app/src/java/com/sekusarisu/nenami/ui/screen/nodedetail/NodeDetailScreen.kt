@@ -16,16 +16,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinScreenModel
@@ -34,6 +31,8 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.sekusarisu.nenami.data.local.preferences.UserPreferences
 import com.sekusarisu.nenami.data.local.preferences.UserPreferencesRepository
 import com.sekusarisu.nenami.R
+import com.sekusarisu.nenami.ui.screen.NodeErrorContent
+import com.sekusarisu.nenami.ui.screen.NodeLoadingContent
 import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.ui.screen.soundClick
 import com.sekusarisu.nenami.ui.screen.server.AddServerScreen
@@ -56,28 +55,14 @@ class NodeDetailScreen(private val uuid: String) : Screen {
         val state by viewModel.state.collectAsStateWithLifecycle()
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
-        val lifecycleOwner = LocalLifecycleOwner.current
         val prefsRepo = koinInject<UserPreferencesRepository>()
         val prefs by
                 prefsRepo.preferencesFlow.collectAsStateWithLifecycle(initialValue = UserPreferences())
         val chartAnimationEnabled = prefs.chartAnimationEnabled
 
-        DisposableEffect(lifecycleOwner, viewModel) {
-            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                viewModel.onScreenStarted()
-            }
-            val observer = LifecycleEventObserver { _, event ->
-                when (event) {
-                    Lifecycle.Event.ON_START -> viewModel.onScreenStarted()
-                    Lifecycle.Event.ON_STOP -> viewModel.onScreenStopped()
-                    else -> Unit
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-                viewModel.onScreenStopped()
-            }
+        LifecycleStartEffect(viewModel) {
+            viewModel.onScreenStarted()
+            onStopOrDispose { viewModel.onScreenStopped() }
         }
 
         LaunchedEffect(Unit) {
@@ -128,10 +113,10 @@ private fun NodeDetailScaffold(
     ) { innerPadding ->
         when {
             state.isLoading -> {
-                LoadingContent(modifier = Modifier.fillMaxSize().padding(innerPadding))
+                NodeLoadingContent(R.string.node_detail_loading, modifier = Modifier.fillMaxSize().padding(innerPadding))
             }
             state.error != null -> {
-                ErrorContent(
+                NodeErrorContent(
                         error = state.error,
                         onRetry = { onEvent(NodeDetailContract.Event.Retry) },
                         modifier = Modifier.fillMaxSize().padding(innerPadding)

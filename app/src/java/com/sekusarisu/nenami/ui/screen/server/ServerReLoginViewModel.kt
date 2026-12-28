@@ -37,7 +37,6 @@ class ServerReLoginViewModel(
     }
 
     private fun loadServer() {
-        setState { copy(isLoading = true, error = null) }
         screenModelScope.launch {
             val target = repository.getById(serverId)
             if (target == null) {

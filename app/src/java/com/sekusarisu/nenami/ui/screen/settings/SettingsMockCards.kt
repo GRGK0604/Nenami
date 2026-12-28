@@ -6,101 +6,45 @@ import com.sekusarisu.nenami.ui.screen.nodelist.NodeCard
 import com.sekusarisu.nenami.ui.screen.nodelist.NodeListContract
 import com.sekusarisu.nenami.ui.screen.nodelist.OverviewCard
 
-private val settingsPreviewNodes =
-        listOf(
-                Node(
-                        uuid = "settings-jp-1",
-                        name = "JP-Tokyo-01",
-                        region = "🇯🇵",
-                        groups = listOf("Asia"),
-                        isOnline = true,
-                        cpuUsage = 45.0,
-                        memUsed = 1536L * 1024 * 1024,
-                        memTotal = 4L * 1024 * 1024 * 1024,
-                        swapUsed = 0,
-                        swapTotal = 0,
-                        diskUsed = 42L * 1024 * 1024 * 1024,
-                        diskTotal = 128L * 1024 * 1024 * 1024,
-                        netIn = 8L * 1024 * 1024,
-                        netOut = 4L * 1024 * 1024,
-                        netTotalUp = 120L * 1024 * 1024 * 1024,
-                        netTotalDown = 260L * 1024 * 1024 * 1024,
-                        uptime = 5L * 24 * 3600,
-                        os = "Ubuntu 24.04 LTS",
-                        cpuName = "AMD EPYC 7B12",
-                        cpuCores = 4,
-                        load1 = 0.56,
-                        load5 = 0.42,
-                        load15 = 0.33,
-                        virtualization = "KVM",
-                        arch = "amd64"
-                ),
-                Node(
-                        uuid = "settings-sg-2",
-                        name = "SG-Singapore-02",
-                        region = "🇸🇬",
-                        groups = listOf("Asia"),
-                        isOnline = true,
-                        cpuUsage = 21.0,
-                        memUsed = 896L * 1024 * 1024,
-                        memTotal = 2L * 1024 * 1024 * 1024,
-                        swapUsed = 0,
-                        swapTotal = 0,
-                        diskUsed = 18L * 1024 * 1024 * 1024,
-                        diskTotal = 64L * 1024 * 1024 * 1024,
-                        netIn = 3L * 1024 * 1024,
-                        netOut = 6L * 1024 * 1024,
-                        netTotalUp = 96L * 1024 * 1024 * 1024,
-                        netTotalDown = 140L * 1024 * 1024 * 1024,
-                        uptime = 9L * 24 * 3600,
-                        os = "Debian 12",
-                        cpuName = "Intel Xeon Platinum",
-                        cpuCores = 2,
-                        load1 = 0.21,
-                        load5 = 0.16,
-                        load15 = 0.09,
-                        virtualization = "KVM",
-                        arch = "amd64"
-                ),
-                Node(
-                        uuid = "settings-us-3",
-                        name = "US-Fremont-03",
-                        region = "🇺🇸",
-                        groups = listOf("America"),
-                        isOnline = false,
-                        cpuUsage = 0.0,
-                        memUsed = 0,
-                        memTotal = 4L * 1024 * 1024 * 1024,
-                        swapUsed = 0,
-                        swapTotal = 0,
-                        diskUsed = 0,
-                        diskTotal = 128L * 1024 * 1024 * 1024,
-                        netIn = 0,
-                        netOut = 0,
-                        netTotalUp = 48L * 1024 * 1024 * 1024,
-                        netTotalDown = 82L * 1024 * 1024 * 1024,
-                        uptime = 0,
-                        os = "Ubuntu 22.04 LTS",
-                        cpuName = "AMD EPYC",
-                        cpuCores = 4,
-                        load1 = 0.0,
-                        load5 = 0.0,
-                        load15 = 0.0,
-                        virtualization = "KVM",
-                        arch = "amd64"
-                )
-        )
+private const val MIB = 1024L * 1024
+private const val GIB = 1024 * MIB
+
+private val previewNode = Node(
+        uuid = "settings-jp-1",
+        name = "JP-Tokyo-01",
+        region = "🇯🇵",
+        groups = emptyList(),
+        isOnline = true,
+        cpuUsage = 45.0,
+        memUsed = 1536 * MIB,
+        memTotal = 4 * GIB,
+        swapUsed = 0,
+        swapTotal = 0,
+        diskUsed = 42 * GIB,
+        diskTotal = 128 * GIB,
+        netIn = 8 * MIB,
+        netOut = 4 * MIB,
+        netTotalUp = 120 * GIB,
+        netTotalDown = 260 * GIB,
+        uptime = 5L * 24 * 3600,
+        os = "",
+        cpuName = "",
+        cpuCores = 4,
+        load1 = 0.56,
+        load5 = 0.42,
+        load15 = 0.33
+)
 
 @Composable
 internal fun MockOverviewCard() {
     OverviewCard(
-            onlineCount = settingsPreviewNodes.count { it.isOnline },
-            offlineCount = settingsPreviewNodes.count { !it.isOnline },
-            totalCount = settingsPreviewNodes.size,
-            totalNetIn = settingsPreviewNodes.sumOf { it.netIn },
-            totalNetOut = settingsPreviewNodes.sumOf { it.netOut },
-            totalTrafficUp = settingsPreviewNodes.sumOf { it.netTotalUp },
-            totalTrafficDown = settingsPreviewNodes.sumOf { it.netTotalDown },
+            onlineCount = 2,
+            offlineCount = 1,
+            totalCount = 3,
+            totalNetIn = 11 * MIB,
+            totalNetOut = 10 * MIB,
+            totalTrafficUp = 264 * GIB,
+            totalTrafficDown = 482 * GIB,
             statusFilter = NodeListContract.StatusFilter.ALL,
             onStatusFilterSelected = {}
     )
@@ -108,9 +52,5 @@ internal fun MockOverviewCard() {
 
 @Composable
 internal fun MockNodeCardPreview() {
-    NodeCard(
-            node = settingsPreviewNodes.first(),
-            onClick = {},
-            isExpanded = true
-    )
+    NodeCard(node = previewNode, onClick = {}, isExpanded = true)
 }

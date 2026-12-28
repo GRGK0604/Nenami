@@ -2,7 +2,6 @@ package com.sekusarisu.nenami.ui.screen.terminal
 
 import android.content.Context
 import android.text.InputType
-import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -22,9 +21,7 @@ import android.view.inputmethod.InputMethodManager
  * - 重写 [onKeyDown] 拦截硬件键盘特殊键（方向键、Enter、Tab 等）
  * - 将所有输入转换为对应的 ANSI/VT100 字节序列
  */
-class TerminalInputCapture
-@JvmOverloads
-constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
+class TerminalInputCapture(context: Context) : View(context) {
 
     /** 字节输入回调：所有来自键盘的输入最终都通过此回调路由到 WebSocket */
     var onInput: (ByteArray) -> Unit = {}
