@@ -234,8 +234,6 @@ private fun String.maskedIp(mask: Boolean): String {
 
 private fun String.maskIpv6Address(): String {
     val normalized = substringBefore('%')
-    val ipv4Tail = normalized.substringAfterLast(':', "")
-    if (ipv4Tail.contains('.')) return this
 
     val expanded = normalized.expandIpv6Segments() ?: return this
     return expanded.take(2).joinToString(":") { it.trimLeadingIpv6Zeros() } + "::*"

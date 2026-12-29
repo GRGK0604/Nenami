@@ -20,7 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import com.sekusarisu.nenami.ui.screen.nodelist.getUsageColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,9 +74,9 @@ internal fun ServerInfoCard(node: Node) {
             Spacer(modifier = Modifier.height(8.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
             Spacer(modifier = Modifier.height(8.dp))
-            InfoRow(stringResource(R.string.node_detail_net_traffic), traffic)
+            InfoRow(stringResource(R.string.node_net_traffic), traffic)
             InfoRow(stringResource(R.string.node_detail_load), load)
-            InfoRow(stringResource(R.string.node_detail_uptime), formatUptime(node.uptime))
+            InfoRow(stringResource(R.string.node_uptime), formatUptime(node.uptime))
         }
     }
 }
@@ -199,11 +199,4 @@ private fun StatusChip(isOnline: Boolean) {
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
-}
-
-@Composable
-private fun getUsageColor(percent: Double): Color = when {
-    percent < 60 -> MaterialTheme.colorScheme.primary
-    percent < 85 -> MaterialTheme.colorScheme.tertiary
-    else -> MaterialTheme.colorScheme.error
 }

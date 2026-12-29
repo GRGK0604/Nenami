@@ -6,6 +6,7 @@ import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.ServerInstance
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** 失效会话重登录 ViewModel */
@@ -97,6 +98,8 @@ class ServerReLoginViewModel(
                         )
                 )
                 sendEffect(ServerReLoginContract.Effect.NavigateToNodeList)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 setState {
                     copy(

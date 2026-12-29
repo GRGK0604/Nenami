@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
+import com.sekusarisu.nenami.domain.model.LoadRecord
 import com.sekusarisu.nenami.ui.screen.soundClick
 
 @Composable
@@ -34,12 +35,6 @@ internal fun NodeDetailContent(
         onPingHoursChanged: (Int) -> Unit
 ) {
     val node = state.node ?: return
-    val loadChartData =
-            if (state.selectedLoadHours == 0) {
-                state.realtimeLoadChartData
-            } else {
-                state.loadChartData
-            }
     val loadIsLoading = state.selectedLoadHours != 0 && state.isLoadRecordsLoading
 
     LazyColumn(
@@ -59,13 +54,13 @@ internal fun NodeDetailContent(
 
         when {
             loadIsLoading -> item { ChartLoading() }
-            loadChartData.timestamps.isEmpty() -> item {
+            state.loadRecords.isEmpty() -> item {
                 ChartMessage(
                         if (state.selectedLoadHours == 0) R.string.node_detail_loading
                         else R.string.node_detail_no_records
                 )
             }
-            else -> loadCharts(loadChartData, chartAnimationEnabled)
+            else -> loadCharts(state.loadRecords, chartAnimationEnabled)
         }
 
         item {
@@ -81,14 +76,7 @@ internal fun NodeDetailContent(
             state.pingTasks.isEmpty() -> item { ChartMessage(R.string.node_detail_no_records) }
             else -> state.pingTasks.forEach { task ->
                 item(key = "ping_${task.id}") {
-                    val records = state.pingChartByTaskId[task.id]
-                    if (records == null || records.values.isEmpty()) {
-                        ChartMessage(R.string.node_detail_no_records)
-                    } else {
-                        ChartSectionSurface {
-                            PingTaskChart(task, records.values, records.timestamps, chartAnimationEnabled)
-                        }
-                    }
+                    ChartSectionSurface { PingTaskChart(task, chartAnimationEnabled) }
                 }
             }
         }
@@ -97,63 +85,36 @@ internal fun NodeDetailContent(
     }
 }
 
-private fun LazyListScope.loadCharts(data: NodeDetailContract.LoadChartData, animated: Boolean) {
+private fun LazyListScope.loadCharts(records: List<LoadRecord>, animated: Boolean) {
     item {
         ChartSectionSurface {
-            ChartCard(
-                    title = stringResource(R.string.node_detail_cpu_usage),
-                    data = data.cpuSeries,
-                    timestamps = data.timestamps,
-                    color = MaterialTheme.colorScheme.primary,
-                    suffix = "%",
-                    chartAnimationEnabled = animated
+            LoadChart(stringResource(R.string.node_detail_cpu_usage), records, animated, LoadRecord::cpu, suffix = "%")
+        }
+    }
+    item {
+        ChartSectionSurface {
+            LoadChart(stringResource(R.string.node_detail_ram), records, animated, LoadRecord::ramPercent, suffix = "%")
+        }
+    }
+    item {
+        ChartSectionSurface {
+            LoadChart(
+                stringResource(R.string.node_detail_net_speed), records, animated,
+                LoadRecord::netOut, LoadRecord::netIn, "↑ ", "↓ ", speed = true
             )
         }
     }
     item {
         ChartSectionSurface {
-            ChartCard(
-                    title = stringResource(R.string.node_detail_ram),
-                    data = data.ramSeries,
-                    timestamps = data.timestamps,
-                    color = MaterialTheme.colorScheme.primary,
-                    suffix = "%",
-                    chartAnimationEnabled = animated
+            LoadChart(
+                stringResource(R.string.node_detail_connections), records, animated,
+                LoadRecord::connections, LoadRecord::connectionsUdp, "TCP ", "UDP "
             )
         }
     }
     item {
         ChartSectionSurface {
-            NetworkChartCard(
-                    title = stringResource(R.string.node_detail_net_speed),
-                    netInData = data.netInSeries,
-                    netOutData = data.netOutSeries,
-                    timestamps = data.timestamps,
-                    chartAnimationEnabled = animated
-            )
-        }
-    }
-    item {
-        ChartSectionSurface {
-            ConnectionChartCard(
-                    title = stringResource(R.string.node_detail_connections),
-                    tcpData = data.tcpSeries,
-                    udpData = data.udpSeries,
-                    timestamps = data.timestamps,
-                    chartAnimationEnabled = animated
-            )
-        }
-    }
-    item {
-        ChartSectionSurface {
-            ChartCard(
-                    title = stringResource(R.string.node_detail_process),
-                    data = data.processSeries,
-                    timestamps = data.timestamps,
-                    color = MaterialTheme.colorScheme.primary,
-                    suffix = "",
-                    chartAnimationEnabled = animated
-            )
+            LoadChart(stringResource(R.string.node_detail_process), records, animated, LoadRecord::process)
         }
     }
 }

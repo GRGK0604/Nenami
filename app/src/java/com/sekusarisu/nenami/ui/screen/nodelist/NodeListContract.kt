@@ -2,6 +2,7 @@ package com.sekusarisu.nenami.ui.screen.nodelist
 
 import com.sekusarisu.nenami.domain.model.Node
 import com.sekusarisu.nenami.mvi.UiEffect
+import com.sekusarisu.nenami.ui.screen.SessionRecovery
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
 
@@ -44,7 +45,6 @@ object NodeListContract {
         data class ShowToast(val message: String) : Effect
         data class NavigateToNodeDetail(val uuid: String) : Effect
         data object NavigateToClientManagement : Effect
-        data class NavigateToServerRelogin(val serverId: Long) : Effect
-        data class NavigateToServerEdit(val serverId: Long) : Effect
+        data class RecoverSession(val recovery: SessionRecovery) : Effect
     }
 }

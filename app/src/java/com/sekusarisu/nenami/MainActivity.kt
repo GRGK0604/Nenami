@@ -6,8 +6,6 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -18,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.core.content.ContextCompat
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.transitions.SlideTransition
@@ -61,44 +58,21 @@ class MainActivity : AppCompatActivity() {
                         else -> isSystemInDarkTheme()
                     }
 
-            // 解析初始导航栈
             var initialScreens by remember { mutableStateOf<List<Screen>?>(null) }
-            // 生物识别通过标志（未启用时直接为 true）
             var authReady by remember { mutableStateOf(false) }
+            val authenticate = rememberAuthentication(onError = { finish() }) { authReady = true }
 
             LaunchedEffect(Unit) {
                 val initPrefs = prefsRepo.preferencesFlow.first()
-                val screens = if (initPrefs.autoEnterNodeList) {
-                    val activeServer = serverRepo.getActive()
-                    if (activeServer != null) {
-                        listOf(ServerListScreen(), NodeListScreen())
-                    } else {
-                        listOf(ServerListScreen())
-                    }
-                } else {
-                    listOf(ServerListScreen())
+                if (initPrefs.biometricEnabled) authenticate() else authReady = true
+            }
+            LaunchedEffect(authReady) {
+                if (!authReady) return@LaunchedEffect
+                val autoEnter = prefsRepo.preferencesFlow.first().autoEnterNodeList
+                initialScreens = buildList {
+                    add(ServerListScreen())
+                    if (autoEnter && serverRepo.getActive() != null) add(NodeListScreen())
                 }
-                initialScreens = screens
-
-                if (!initPrefs.biometricEnabled) {
-                    authReady = true
-                } else {
-                    val biometricManager = BiometricManager.from(this@MainActivity)
-                    val canAuth = biometricManager.canAuthenticate(
-                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                    )
-                    if (canAuth == BiometricManager.BIOMETRIC_SUCCESS) {
-                        showBiometricPrompt(
-                            onSuccess = { authReady = true },
-                            onError = { finish() }
-                        )
-                    } else {
-                        // 设备不支持或未注册凭据，放行
-                        authReady = true
-                    }
-                }
-
                 // 静默检查更新
                 updateCheckService.checkForUpdateSilent(BuildConfig.VERSION_CODE)
             }
@@ -119,27 +93,5 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-    }
-
-    private fun showBiometricPrompt(onSuccess: () -> Unit, onError: () -> Unit) {
-        val executor = ContextCompat.getMainExecutor(this)
-        val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                onSuccess()
-            }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                onError()
-            }
-        }
-        val biometricPrompt = BiometricPrompt(this, executor, callback)
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.biometric_prompt_title))
-            .setSubtitle(getString(R.string.biometric_prompt_subtitle))
-            .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            )
-            .build()
-        biometricPrompt.authenticate(promptInfo)
     }
 }

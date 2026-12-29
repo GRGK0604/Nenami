@@ -76,7 +76,7 @@ class AboutScreen : Screen {
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 topBar = {
                     LargeTopAppBar(
-                            title = { Text(stringResource(R.string.about_title)) },
+                            title = { Text(stringResource(R.string.settings_about)) },
                             scrollBehavior = scrollBehavior,
                             navigationIcon = {
                                 IconButton(onClick = soundClick { navigator.pop() }) {
@@ -109,7 +109,7 @@ class AboutScreen : Screen {
                     )
                 }
                 item {
-                    AboutItemWithLoading(
+                    AboutItem(
                             icon = Icons.Default.SystemUpdateAlt,
                             title = stringResource(R.string.update_check),
                             subtitle = stringResource(R.string.update_check_desc),
@@ -174,52 +174,13 @@ private fun AboutItem(
         icon: ImageVector,
         title: String,
         subtitle: String,
+        isLoading: Boolean = false,
         onClick: (() -> Unit)? = null
 ) {
     Row(
             modifier =
                     Modifier.fillMaxWidth()
-                            .then(
-                                    if (onClick != null) Modifier.clickable(onClick = onClick)
-                                    else Modifier
-                            )
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Column {
-            Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutItemWithLoading(
-        icon: ImageVector,
-        title: String,
-        subtitle: String,
-        isLoading: Boolean,
-        onClick: () -> Unit
-) {
-    Row(
-            modifier =
-                    Modifier.fillMaxWidth()
-                            .clickable(enabled = !isLoading, onClick = onClick)
+                            .then(if (onClick == null) Modifier else Modifier.clickable(enabled = !isLoading, onClick = onClick))
                             .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
     ) {

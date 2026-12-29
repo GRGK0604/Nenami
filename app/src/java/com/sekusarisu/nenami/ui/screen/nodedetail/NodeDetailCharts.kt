@@ -40,6 +40,7 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.Fill
 import com.sekusarisu.nenami.R
+import com.sekusarisu.nenami.domain.model.LoadRecord
 import com.sekusarisu.nenami.domain.model.PingTask
 import java.time.Instant
 import java.time.ZoneId
@@ -47,8 +48,6 @@ import java.time.ZoneId
 @Composable
 internal fun PingTaskChart(
         task: PingTask,
-        values: List<Double>,
-        timestamps: List<Long>,
         chartAnimationEnabled: Boolean
 ) {
     Column {
@@ -64,7 +63,7 @@ internal fun PingTaskChart(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                    text = "%.0fms".format(task.latest),
+                    text = "%.0fms".format(task.points.last().value),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -72,8 +71,8 @@ internal fun PingTaskChart(
         Spacer(modifier = Modifier.height(4.dp))
 
         val modelProducer = remember { CartesianChartModelProducer() }
-        LaunchedEffect(values) {
-            modelProducer.runTransaction { lineSeries { series(values) } }
+        LaunchedEffect(task.points) {
+            modelProducer.runTransaction { lineSeries { series(task.points.map { it.value }) } }
         }
 
         val yAxisFormatter = remember {
@@ -83,7 +82,7 @@ internal fun PingTaskChart(
         NodeLineChart(
                 modelProducer = modelProducer,
                 lineProvider = LineCartesianLayer.LineProvider.series(pingLine),
-                timestamps = timestamps,
+                timestamps = remember(task.points) { task.points.map { it.timeMillis } },
                 yAxisFormatter = yAxisFormatter,
                 height = 140.dp,
                 chartAnimationEnabled = chartAnimationEnabled
@@ -136,191 +135,75 @@ private fun formatChartSpeed(bytesPerSec: Double): String {
     }
 }
 
-@Composable
-internal fun ChartCard(
-        title: String,
-        data: List<Double>,
-        timestamps: List<Long>,
-        color: Color,
-        suffix: String,
-        chartAnimationEnabled: Boolean
-) {
-    val themedLine = rememberThemedLine(color)
-    Column {
-        Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                    text = "%.0f".format(data.last()) + suffix,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
+private data class LoadLine(val indices: List<Int>, val values: List<Double>)
 
-        if (data.size >= 2) {
-            val modelProducer = remember { CartesianChartModelProducer() }
-            LaunchedEffect(data) { modelProducer.runTransaction { lineSeries { series(data) } } }
-
-            val yAxisFormatter =
-                    remember(suffix) {
-                        CartesianValueFormatter { _, value, _ -> "%.0f".format(value) + suffix }
-                    }
-            NodeLineChart(
-                    modelProducer = modelProducer,
-                    lineProvider = LineCartesianLayer.LineProvider.series(themedLine),
-                    timestamps = timestamps,
-                    yAxisFormatter = yAxisFormatter,
-                    height = 160.dp,
-                    chartAnimationEnabled = chartAnimationEnabled
-            )
-        } else {
-            Box(
-                    modifier = Modifier.fillMaxWidth().height(80.dp),
-                    contentAlignment = Alignment.Center
-            ) {
-                Text(
-                        text = stringResource(R.string.node_detail_chart_loading),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+private fun List<LoadRecord>.line(value: (LoadRecord) -> Double?): LoadLine {
+    val indices = mutableListOf<Int>()
+    val values = mutableListOf<Double>()
+    forEachIndexed { index, record ->
+        val point = value(record) ?: return@forEachIndexed
+        indices.add(index)
+        values.add(point)
     }
+    return LoadLine(indices, values)
 }
 
 @Composable
-internal fun ConnectionChartCard(
-        title: String,
-        tcpData: List<Int>,
-        udpData: List<Int>,
-        timestamps: List<Long>,
-        chartAnimationEnabled: Boolean
+internal fun LoadChart(
+    title: String,
+    records: List<LoadRecord>,
+    animated: Boolean,
+    primary: (LoadRecord) -> Double?,
+    secondary: ((LoadRecord) -> Double?)? = null,
+    primaryLabel: String = "",
+    secondaryLabel: String = "",
+    suffix: String = "",
+    speed: Boolean = false
 ) {
-    val tcpLine = rememberThemedLine(MaterialTheme.colorScheme.primary)
-    val udpLine = rememberThemedLine(MaterialTheme.colorScheme.tertiary)
+    val first = remember(records, primary) { records.line(primary) }
+    val second = remember(records, secondary) { secondary?.let { records.line(it) } }
+    val colors = MaterialTheme.colorScheme
+    fun format(value: Double) = if (speed) formatChartSpeed(value) else "%.0f".format(value) + suffix
     Column {
-        Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
             Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                            append("TCP " + tcpData.last())
-                        }
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                            append(" / ")
-                        }
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary)) {
-                            append("UDP " + udpData.last())
-                        }
-                    },
-                    style = MaterialTheme.typography.labelMedium
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-
-        if (tcpData.size >= 2) {
-            val modelProducer = remember { CartesianChartModelProducer() }
-            LaunchedEffect(tcpData, udpData) {
-                modelProducer.runTransaction {
-                    lineSeries {
-                        series(tcpData)
-                        series(udpData)
+                buildAnnotatedString {
+                    first.values.lastOrNull()?.let {
+                        withStyle(SpanStyle(color = colors.primary)) { append(primaryLabel + format(it)) }
                     }
-                }
-            }
-
-            val yAxisFormatter = remember {
-                CartesianValueFormatter { _, value, _ -> "%.0f".format(value) }
-            }
-            NodeLineChart(
-                    modelProducer = modelProducer,
-                    lineProvider = LineCartesianLayer.LineProvider.series(tcpLine, udpLine),
-                    timestamps = timestamps,
-                    yAxisFormatter = yAxisFormatter,
-                    height = 160.dp,
-                    chartAnimationEnabled = chartAnimationEnabled
-            )
-        }
-    }
-}
-
-@Composable
-internal fun NetworkChartCard(
-        title: String,
-        netInData: List<Double>,
-        netOutData: List<Double>,
-        timestamps: List<Long>,
-        chartAnimationEnabled: Boolean
-) {
-    val upLine = rememberThemedLine(MaterialTheme.colorScheme.primary)
-    val downLine = rememberThemedLine(MaterialTheme.colorScheme.tertiary)
-    Column {
-        Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.tertiary)) {
-                            append("↓ " + formatChartSpeed(netInData.last()))
-                        }
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                            append(" / ")
-                        }
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                            append("↑ " + formatChartSpeed(netOutData.last()))
-                        }
-                    },
-                    style = MaterialTheme.typography.labelMedium
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-
-        if (netInData.size >= 2) {
-            val modelProducer = remember { CartesianChartModelProducer() }
-            LaunchedEffect(netInData, netOutData) {
-                modelProducer.runTransaction {
-                    lineSeries {
-                        series(netOutData)
-                        series(netInData)
+                    second?.values?.lastOrNull()?.let {
+                        if (first.values.isNotEmpty()) append(" / ")
+                        withStyle(SpanStyle(color = colors.tertiary)) { append(secondaryLabel + format(it)) }
                     }
-                }
-            }
-
-            val yAxisFormatter = remember {
-                CartesianValueFormatter { _, value, _ -> formatChartSpeed(value) }
-            }
-            NodeLineChart(
-                    modelProducer = modelProducer,
-                    lineProvider = LineCartesianLayer.LineProvider.series(upLine, downLine),
-                    timestamps = timestamps,
-                    yAxisFormatter = yAxisFormatter,
-                    height = 160.dp,
-                    chartAnimationEnabled = chartAnimationEnabled
+                },
+                style = MaterialTheme.typography.labelMedium
             )
         }
+        Spacer(Modifier.height(4.dp))
+        val lines = listOfNotNull(first, second).filter { it.values.size >= 2 }
+        if (lines.isEmpty()) {
+            val empty = first.values.isEmpty() && second?.values.isNullOrEmpty()
+            Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(if (empty) R.string.node_detail_no_records else R.string.node_detail_chart_loading))
+            }
+            return@Column
+        }
+        val producer = remember { CartesianChartModelProducer() }
+        LaunchedEffect(lines) {
+            producer.runTransaction {
+                lineSeries { lines.forEach { series(it.indices, it.values) } }
+            }
+        }
+        val styles = lines.map { rememberThemedLine(if (it === first) colors.primary else colors.tertiary) }
+        NodeLineChart(
+            modelProducer = producer,
+            lineProvider = LineCartesianLayer.LineProvider.series(*styles.toTypedArray()),
+            timestamps = remember(records) { records.map { it.timeMillis } },
+            yAxisFormatter = remember(speed, suffix) { CartesianValueFormatter { _, value, _ -> format(value) } },
+            height = 160.dp,
+            chartAnimationEnabled = animated
+        )
     }
 }
 

@@ -79,13 +79,12 @@ class ServerListScreen : Screen {
         LaunchedEffect(Unit) {
             viewModel.effect.collect { effect ->
                 when (effect) {
-                    is ServerContract.Effect.ShowToast -> {
+                    is ServerContract.ListEffect.ShowToast -> {
                         Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                     }
-                    is ServerContract.Effect.NavigateToNodeList -> {
+                    is ServerContract.ListEffect.NavigateToNodeList -> {
                         navigator.push(NodeListScreen())
                     }
-                    else -> {}
                 }
             }
         }
@@ -103,7 +102,7 @@ class ServerListScreen : Screen {
                                     Icon(
                                             Icons.Default.Settings,
                                             contentDescription =
-                                                    stringResource(R.string.action_settings)
+                                                    stringResource(R.string.settings_title)
                                     )
                                 }
                             }
@@ -113,7 +112,7 @@ class ServerListScreen : Screen {
                     FloatingActionButton(onClick = soundClick { navigator.push(AddServerScreen()) }) {
                         Icon(
                                 Icons.Default.Add,
-                                contentDescription = stringResource(R.string.server_add_fab_desc)
+                                contentDescription = stringResource(R.string.server_add)
                         )
                     }
                 }
@@ -131,8 +130,8 @@ class ServerListScreen : Screen {
                 else -> {
                     ServerList(
                             servers = state.servers,
-                            onSelect = { viewModel.onEvent(ServerContract.Event.SelectServer(it)) },
-                            onDelete = { viewModel.onEvent(ServerContract.Event.DeleteServer(it)) },
+                            onSelect = { viewModel.onEvent(ServerContract.ListEvent.SelectServer(it)) },
+                            onDelete = { viewModel.onEvent(ServerContract.ListEvent.DeleteServer(it)) },
                             onEdit = { navigator.push(AddServerScreen(it)) },
                             modifier = Modifier.fillMaxSize().padding(innerPadding)
                     )
@@ -223,7 +222,7 @@ internal fun ServerCard(
         AlertDialog(
                 onDismissRequest = { showDeleteDialog = false },
                 title = { Text(stringResource(R.string.server_delete_title)) },
-                text = { Text(stringResource(R.string.server_delete_confirm, server.name)) },
+                text = { Text(stringResource(R.string.delete_named_confirm, server.name)) },
                 confirmButton = {
                     TextButton(
                             onClick = soundClick {

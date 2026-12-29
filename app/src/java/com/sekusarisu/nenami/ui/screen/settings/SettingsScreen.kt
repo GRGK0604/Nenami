@@ -36,6 +36,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -115,7 +119,7 @@ private fun SettingsControls(state: SettingsState, onEvent: (SettingsEvent) -> U
                     themeColor = color,
                     isSelected = state.themeColor == color,
                     label = getThemeColorName(color),
-                    onClick = soundClick { onEvent(SettingsEvent.SetThemeColor(color)) }
+                    onClick = { onEvent(SettingsEvent.SetThemeColor(color)) }
             )
         }
     }
@@ -151,15 +155,17 @@ private fun SettingsControls(state: SettingsState, onEvent: (SettingsEvent) -> U
             icon = { Icon(Icons.Default.FormatSize, contentDescription = null) },
             title = stringResource(R.string.settings_font_scale)
     ) {
+        var scale by remember(state.fontScale) { mutableFloatStateOf(state.fontScale) }
         Column {
             Text(
-                    text = String.format("%d%%", (state.fontScale * 100).toInt()),
+                    text = "${(scale * 100).roundToInt()}%",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Slider(
-                    value = state.fontScale,
-                    onValueChange = { onEvent(SettingsEvent.SetFontScale(it)) },
+                    value = scale,
+                    onValueChange = { scale = it },
+                    onValueChangeFinished = { onEvent(SettingsEvent.SetFontScale(scale)) },
                     valueRange = 0.8f..1.4f,
                     steps = 11,
                     modifier = Modifier.fillMaxWidth()

@@ -14,9 +14,9 @@
 - **三种认证模式** — 支持密码、Nezha PAT 和游客模式认证
 - **实时节点列表** — WebSocket 实时推送节点状态（CPU / RAM / 磁盘 / 网络 IO）
 - **节点详情看板** — 负载历史折线图、Ping 延迟趋势、服务器基础信息
-- **SSH 终端** — 基于 Terminal-view + WebSocket 的全功能 ANSI/VT100 终端，支持特殊按键工具栏与字号调整
+- **SSH 终端** — 使用 Termux 的 ANSI/VT100 模拟器和渲染器，通过 WebSocket 传输输入和输出，支持触摸、特殊按键工具栏与字号调整
 - **界面语言** — 简体中文
-- **主题系统** — Material You 动态取色（Android 12+）+ 6 种预设配色，支持深色/浅色/跟随系统
+- **主题系统** — Material You 动态取色（Android 12+）+ 10 种预设配色，支持深色/浅色/跟随系统
 
 ## 截图
 
@@ -73,7 +73,7 @@
 ./gradlew lintDebug
 ```
 
-调试版和发布版均只打包 `arm64-v8a`，产物位于 `app/build/outputs/apk/`。本地构建从仓库根目录的 `update.json` 读取版本号。构建发布版时，需将 `KEYSTORE_FILE` 指向签名文件，并设置 `KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
+调试版和发布版均只打包 `arm64-v8a`，产物位于 `app/build/outputs/apk/`。远程终端无需本地 Shell，构建时排除 Termux 的本地伪终端库 `libtermux.so`。本地构建从仓库根目录的 `update.json` 读取版本号。构建发布版时，需将 `KEYSTORE_FILE` 指向签名文件，并设置 `KEYSTORE_PASSWORD`、`KEY_ALIAS` 和 `KEY_PASSWORD`。
 
 ### 手动发布
 
@@ -131,12 +131,14 @@ ServerListScreen → AddServerScreen
 - **个人访问令牌（PAT）**填写以 `nzp_` 开头的令牌。查看节点需要 `nezha:inventory:read`，历史负载、延迟与终端分别需要 `nezha:server:read`、`nezha:service:read` 和 `nezha:server:exec`。管理操作需要对应的写入或删除权限。
 - **游客**只能访问面板公开的内容。开启强制认证时请改用密码或 PAT。
 
-Nenami 使用独立的应用 ID `com.sekusarisu.nenami`。首次使用时可手动添加面板，也可导入第 2 版 Nezha 服务器配置备份。备份文件的顶层字段仅限 `version`、`exportedAt` 和 `servers`。旧备份如有其他顶层字段，请先在文件副本中移除这些字段再导入。JSON 备份可能包含明文密码或 PAT，不包含 JWT，请妥善保管。
+Nenami 使用独立的应用 ID `com.sekusarisu.nenami`。在 Android 12 及以上版本，Nenami 将应用数据排除在系统换机迁移范围之外。首次使用、换机、清除应用数据或卸载重装后，请在服务器管理页面手动添加面板。
+
+Android 9 和 10 的应用锁使用系统锁屏凭据，Android 11 及以上使用强生物识别或设备凭据。
 
 ### 数据与功能范围
 
 - 节点列表和详情页使用 `/api/v1/ws/server`。在线状态按面板时间与最后上报时间的 30 秒窗口计算。节点可同时属于多个分组。
-- 实时图表从收到的状态帧开始积累。历史负载需要面板启用 TSDB。1、6、24 小时图表按面板时间截取一天的指标和延迟。延迟数据是 ICMP、TCP 的分桶均值，接口未提供逐包丢包率。
+- 实时图表从收到的状态帧开始积累。历史负载需要面板启用 TSDB。1、6、24 小时图表按面板时间截取一天的指标和延迟。切换时间范围时复用本次详情页的数据，下拉刷新后重新获取。缺失的负载指标不再影响其他指标。延迟数据是 ICMP、TCP 的分桶均值，接口未提供逐包丢包率。
 - 新服务器由 Nezha Agent 首次连接时注册。新增和安装入口会引导到当前面板获取安装命令。分组成员关系在面板维护，按组绑定的监测任务会保留动态关联。
 - 支持编辑服务器名称、备注、公开备注、显示顺序和访客可见性，以及管理 HTTP、ICMP 和 TCP 监测。批量排序逐项保存，若中途失败请刷新查看实际顺序。
 

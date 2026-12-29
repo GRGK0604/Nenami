@@ -9,20 +9,20 @@ import com.sekusarisu.nenami.data.remote.NezhaApi
 import com.sekusarisu.nenami.data.remote.terminal
 import com.sekusarisu.nenami.data.remote.terminalInput
 import com.sekusarisu.nenami.data.remote.terminalResize
-import kotlinx.coroutines.CancellationException
-import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
-import com.sekusarisu.nenami.ui.screen.isSessionAuthError
-import com.termux.terminal.TerminalSession
-import com.termux.terminal.TerminalSessionClient
+import com.sekusarisu.nenami.ui.screen.withActiveSession
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalOutput
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.websocket.Frame
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 class SshTerminalViewModel(
-        val uuid: String,
+        private val uuid: String,
         private val serverRepository: ServerRepository,
         private val api: NezhaApi,
         private val userPreferencesRepository: UserPreferencesRepository,
@@ -36,21 +36,10 @@ class SshTerminalViewModel(
         private const val TAG = "SshTerminalVM"
     }
 
-    /** 消息队列，承载所有需要通过 WebSocket 发送的数据 */
     private val sendQueue = Channel<Frame.Binary>(Channel.BUFFERED)
-
-    /**
-     * TerminalSession 客户端桥接，Screen 创建 TerminalView 后通过
-     * [TerminalClientBridge.onTextChanged] 注册重绘回调。
-     */
-    val clientBridge = TerminalClientBridge()
-
-    /** WebSocket ↔ TerminalEmulator 桥接器，向 Screen 暴露 session 供 TerminalView 附加 */
-    val terminalBridge = WsTerminalBridge(clientBridge)
-
-    /** 缓存 布局或字号变更后的终端尺寸，建连后作为首次 resize 发送 */
-    private var lastCols: Int = 80
-    private var lastRows: Int = 24
+    internal var onRedraw: (() -> Unit)? = null
+    internal var emulator: TerminalEmulator? = null
+        private set
 
     init {
         // 从 DataStore 读取上次保存的字号，恢复用户偏好
@@ -59,7 +48,6 @@ class SshTerminalViewModel(
                 setState { copy(fontSize = size) }
             }
         }
-        connect()
     }
 
     override fun onEvent(event: SshTerminalContract.Event) {
@@ -77,160 +65,95 @@ class SshTerminalViewModel(
         }
     }
 
-    /** 将用户按键字节路由到 WebSocket（由 TerminalInputCapture 调用）
-     *
-     * 若 CTRL/ALT 修饰键激活，自动应用修饰后发送，并将修饰键重置为未激活状态。
-     * - CTRL + 单字节字符 → 该字符 & 0x1F（控制码）
-     * - ALT + 任意字节 → ESC 前缀 + 原始字节
-     */
+    internal fun isCursorAppMode() = emulator?.isCursorKeysApplicationMode == true
+
+    internal fun resize(cols: Int, rows: Int, cellWidth: Int, cellHeight: Int) {
+        val current = emulator
+        if (current == null) {
+            // 先取得真实尺寸并初始化模拟器，避免首帧在视图布局前丢失。
+            val terminal = TerminalEmulator(
+                RemoteOutput { enqueue(terminalInput(it)) }, cols, rows, cellWidth, cellHeight, 3000, null
+            )
+            emulator = terminal
+            connect(terminal)
+            return
+        }
+        val changed = cols != current.mColumns || rows != current.mRows
+        current.resize(cols, rows, cellWidth, cellHeight)
+        if (changed) enqueue(terminalResize(cols, rows))
+    }
+
     fun sendInput(bytes: ByteArray) {
-        val ctrl = currentState.ctrlActive
-        val alt = currentState.altActive
-        if (ctrl) setState { copy(ctrlActive = false) }
-        if (alt) setState { copy(altActive = false) }
-        val modifiedBytes = when {
-            ctrl && bytes.size == 1 -> byteArrayOf((bytes[0].toInt() and 0x1f).toByte())
-            alt -> byteArrayOf(27) + bytes
+        val state = currentState
+        if (!state.isConnected || bytes.isEmpty()) return
+        val input = when {
+            state.ctrlActive && bytes.size == 1 -> byteArrayOf((bytes[0].toInt() and 0x1f).toByte())
+            state.altActive -> byteArrayOf(27) + bytes
             else -> bytes
         }
-        sendRawInput(modifiedBytes)
+        if (state.ctrlActive || state.altActive) setState { copy(ctrlActive = false, altActive = false) }
+        enqueue(terminalInput(input))
     }
 
-    /** 直接将原始字节发送到 WebSocket（不应用 CTRL/ALT 一次性修饰） */
-    fun sendRawInput(bytes: ByteArray) {
-        screenModelScope.launch {
-            sendQueue.send(terminalInput(bytes))
-        }
-    }
-
-    /** 将终端尺寸变化发送到 WebSocket
-     *
-     * 若 WebSocket 尚未建连，仅缓存最新尺寸；建连后立即作为初始 resize 发送。
-     */
-    fun sendResize(cols: Int, rows: Int) {
-        if (cols == lastCols && rows == lastRows) return
-        lastCols = cols
-        lastRows = rows
+    private fun enqueue(frame: Frame.Binary) {
         if (!currentState.isConnected) return
-        screenModelScope.launch { sendQueue.send(terminalResize(cols, rows)) }
+        // 队列满时中止会话，避免在丢失按键后继续执行残缺输入。
+        if (sendQueue.trySend(frame).isFailure) {
+            sendQueue.close(IllegalStateException(context.getString(R.string.ssh_input_overflow)))
+        }
     }
 
-    private fun connect() {
+    private fun connect(terminal: TerminalEmulator) {
         screenModelScope.launch {
-            val server = serverRepository.getActive()
-            if (server == null) {
-                setState { copy(isConnecting = false, error = "未选择服务器") }
-                return@launch
-            }
-
-            // GUEST 模式不支持 SSH 终端
-            if (server.authType == AuthType.GUEST) {
-                setState {
-                    copy(isConnecting = false, error = context.getString(R.string.guest_ssh_not_supported))
-                }
-                return@launch
-            }
-
             try {
-                val session = serverRepository.ensureSession(server)
-                api.terminal(session, uuid) { runTerminal() }
-                sendEffect(SshTerminalContract.Effect.NavigateBack)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "WebSocket error: ${e.message}")
-                if (e.isSessionAuthError()) {
-                    setState {
-                        copy(isConnecting = false, isConnected = false, error = "鉴权失败，请重新登录")
-                    }
-                    sendEffect(SshTerminalContract.Effect.ShowToast("SSH 连接被拒绝，请重新登录"))
-                } else {
-                    setState {
-                        copy(
-                                isConnecting = false,
-                                isConnected = false,
-                                error = e.message ?: "连接失败"
-                        )
-                    }
-                    sendEffect(
-                            SshTerminalContract.Effect.ShowToast("SSH 连接失败: ${e.message}")
-                    )
+                serverRepository.withActiveSession(context, R.string.guest_ssh_not_supported, onError = { e, recovery ->
+                    Log.w(TAG, "WebSocket error: ${e.message}")
+                    val message = if (recovery != null) context.getString(R.string.ssh_auth_failed)
+                        else context.getString(R.string.ssh_connect_failed, e.message)
+                    setState { copy(error = message) }
+                    sendEffect(SshTerminalContract.Effect.ShowToast(message))
+                }) { session, _ ->
+                    api.terminal(session, uuid) { runTerminal(terminal) }
+                    sendEffect(SshTerminalContract.Effect.NavigateBack)
                 }
+            } finally {
+                setState { copy(isConnecting = false, isConnected = false) }
+                sendQueue.cancel()
             }
         }
     }
 
-    private suspend fun DefaultClientWebSocketSession.runTerminal() {
-        Log.d(TAG, "WebSocket connected")
-        val wsSession = this
-        setState { copy(isConnecting = false, isConnected = true) }
-
-        // 建连后立即发送初始 resize（使用已缓存的实际尺寸）
-        wsSession.send(terminalResize(lastCols, lastRows))
-        val senderJob = launch {
-            for (frame in sendQueue) wsSession.send(frame)
-        }
-
-        // 接收循环：将 Binary Frame 写入 TerminalEmulator
-        try {
-            for (frame in incoming) {
-                when (frame) {
-                    is Frame.Binary -> terminalBridge.feedOutput(frame.data)
-                    else -> {}
-                }
+    private suspend fun DefaultClientWebSocketSession.runTerminal(terminal: TerminalEmulator) {
+        // 读写 TerminalEmulator 和 View 触摸、尺寸回调都在主线程上进行。
+        withContext(Dispatchers.Main.immediate) {
+            setState { copy(isConnecting = false, isConnected = true) }
+            val sender = launch {
+                send(terminalResize(terminal.mColumns, terminal.mRows))
+                for (frame in sendQueue) send(frame)
             }
-        } finally {
-            senderJob.cancel()
+            try {
+                for (frame in incoming) {
+                    if (frame is Frame.Binary) {
+                        terminal.append(frame.data, frame.data.size)
+                        onRedraw?.invoke()
+                    }
+                }
+            } finally {
+                sender.cancel()
+            }
         }
     }
+}
 
-    override fun onDispose() {
-        super.onDispose()
-        terminalBridge.session.finishIfRunning()
-        sendQueue.close()
+// 模拟器的协议应答和鼠标事件直接返回远端，不经过键盘修饰键处理。
+private class RemoteOutput(private val send: (ByteArray) -> Unit) : TerminalOutput() {
+    override fun write(data: ByteArray, offset: Int, count: Int) {
+        send(if (offset == 0 && count == data.size) data else data.copyOfRange(offset, offset + count))
     }
 
-    /**
-     * TerminalSession 客户端桥接器
-     *
-     * [onTextChanged] 由 Screen 在创建 TerminalView 后注册，触发 View 重绘。
-     */
-    class TerminalClientBridge : TerminalSessionClient {
-
-        var onTextChanged: () -> Unit = {}
-
-        override fun onTextChanged(changedSession: TerminalSession) = onTextChanged()
-
-        override fun onTitleChanged(updatedSession: TerminalSession) {}
-
-        override fun onSessionFinished(finishedSession: TerminalSession) {}
-
-        override fun onCopyTextToClipboard(session: TerminalSession, text: String) {}
-
-        override fun onPasteTextFromClipboard(session: TerminalSession?) {}
-
-        override fun onBell(session: TerminalSession) {}
-
-        override fun onColorsChanged(session: TerminalSession) {}
-
-        override fun onTerminalCursorStateChange(state: Boolean) {}
-
-        override fun setTerminalShellPid(session: TerminalSession, pid: Int) {}
-
-        override fun getTerminalCursorStyle(): Int = 0
-
-        override fun logError(tag: String?, message: String?) {}
-
-        override fun logWarn(tag: String?, message: String?) {}
-
-        override fun logInfo(tag: String?, message: String?) {}
-
-        override fun logDebug(tag: String?, message: String?) {}
-
-        override fun logVerbose(tag: String?, message: String?) {}
-
-        override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) {}
-
-        override fun logStackTrace(tag: String?, e: Exception?) {}
-    }
+    override fun titleChanged(oldTitle: String?, newTitle: String?) {}
+    override fun onCopyTextToClipboard(text: String?) {}
+    override fun onPasteTextFromClipboard() {}
+    override fun onBell() {}
+    override fun onColorsChanged() {}
 }

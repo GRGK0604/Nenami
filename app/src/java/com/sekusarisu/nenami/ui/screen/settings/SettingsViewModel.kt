@@ -1,13 +1,8 @@
 package com.sekusarisu.nenami.ui.screen.settings
 
-import android.content.Context
-import android.net.Uri
 import cafe.adriel.voyager.core.model.screenModelScope
-import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.data.backup.ConfigBackupManager
 import com.sekusarisu.nenami.data.local.preferences.UserPreferencesRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
-import com.sekusarisu.nenami.mvi.UiEffect
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
 import com.sekusarisu.nenami.ui.theme.ThemeColor
@@ -22,8 +17,7 @@ data class SettingsState(
         val fontScale: Float = 1.0f,
         val autoEnterNodeList: Boolean = false,
         val chartAnimationEnabled: Boolean = true,
-        val biometricEnabled: Boolean = false,
-        val isBackupInProgress: Boolean = false
+        val biometricEnabled: Boolean = false
 ) : UiState
 
 /** 设置页面 Events */
@@ -36,18 +30,8 @@ sealed interface SettingsEvent : UiEvent {
     data class SetBiometricEnabled(val enabled: Boolean) : SettingsEvent
 }
 
-/** 设置页面 Effects */
-sealed interface SettingsEffect : UiEffect {
-    data class ShowToast(val message: String) : SettingsEffect
-}
-
-/** 设置 ViewModel */
-class SettingsViewModel(
-        private val prefsRepo: UserPreferencesRepository,
-        private val configBackupManager: ConfigBackupManager,
-        private val context: Context
-) :
-        MviViewModel<SettingsState, SettingsEvent, SettingsEffect>(SettingsState()) {
+class SettingsViewModel(private val prefsRepo: UserPreferencesRepository) :
+        MviViewModel<SettingsState, SettingsEvent, Nothing>(SettingsState()) {
 
     init {
         prefsRepo
@@ -86,72 +70,6 @@ class SettingsViewModel(
             }
             is SettingsEvent.SetBiometricEnabled -> {
                 screenModelScope.launch { prefsRepo.setBiometricEnabled(event.enabled) }
-            }
-        }
-    }
-
-    fun exportConfig(uri: Uri) {
-        if (currentState.isBackupInProgress) return
-        setState { copy(isBackupInProgress = true) }
-        screenModelScope.launch {
-            try {
-                val serverCount = configBackupManager.exportToUri(uri)
-                sendEffect(
-                        SettingsEffect.ShowToast(
-                                context.getString(R.string.settings_export_success, serverCount)
-                        )
-                )
-            } catch (e: Exception) {
-                sendEffect(
-                        SettingsEffect.ShowToast(
-                                context.getString(
-                                        R.string.settings_export_failed,
-                                        e.message ?: context.getString(R.string.settings_backup_unknown_error)
-                                )
-                        )
-                )
-            } finally {
-                setState { copy(isBackupInProgress = false) }
-            }
-        }
-    }
-
-    fun importConfig(uri: Uri) {
-        if (currentState.isBackupInProgress) return
-        setState { copy(isBackupInProgress = true) }
-        screenModelScope.launch {
-            try {
-                val summary = configBackupManager.importFromUri(uri)
-                sendEffect(
-                        SettingsEffect.ShowToast(
-                                context.getString(
-                                        R.string.settings_import_success,
-                                        summary.addedServerCount,
-                                        summary.updatedServerCount
-                                )
-                        )
-                )
-                if (summary.skippedServerCount > 0) {
-                    sendEffect(
-                            SettingsEffect.ShowToast(
-                                    context.getString(
-                                            R.string.settings_import_skipped,
-                                            summary.skippedServerCount
-                                    )
-                            )
-                    )
-                }
-            } catch (e: Exception) {
-                sendEffect(
-                        SettingsEffect.ShowToast(
-                                context.getString(
-                                        R.string.settings_import_failed,
-                                        e.message ?: context.getString(R.string.settings_backup_unknown_error)
-                                )
-                        )
-                )
-            } finally {
-                setState { copy(isBackupInProgress = false) }
             }
         }
     }

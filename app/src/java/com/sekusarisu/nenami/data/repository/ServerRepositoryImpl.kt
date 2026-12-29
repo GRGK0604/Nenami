@@ -1,7 +1,8 @@
 package com.sekusarisu.nenami.data.repository
 
 import com.sekusarisu.nenami.data.local.crypto.CryptoManager
-import com.sekusarisu.nenami.data.local.dao.ServerInstanceDao
+import androidx.room.withTransaction
+import com.sekusarisu.nenami.data.local.NenamiDatabase
 import com.sekusarisu.nenami.data.local.entity.ServerInstanceEntity
 import com.sekusarisu.nenami.data.remote.NezhaApi
 import com.sekusarisu.nenami.data.remote.items
@@ -11,6 +12,9 @@ import com.sekusarisu.nenami.domain.model.DashboardSession
 import com.sekusarisu.nenami.domain.model.ServerInstance
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.domain.repository.SessionExpiredException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.contentOrNull
@@ -18,34 +22,32 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 class ServerRepositoryImpl(
-    private val dao: ServerInstanceDao,
+    private val database: NenamiDatabase,
     private val cryptoManager: CryptoManager,
     private val api: NezhaApi
 ) : ServerRepository {
 
-    override suspend fun getAll(): List<ServerInstance> {
-        return dao.getAll().map { it.toDomain() }
-    }
+    private val dao = database.serverInstanceDao()
 
-    override fun getAllFlow(): Flow<List<ServerInstance>> {
-        return dao.getAllFlow().map { entities -> entities.map { it.toDomain() } }
-    }
+    override fun getAllFlow(): Flow<List<ServerInstance>> =
+        dao.getAllFlow().map { entities -> entities.map { it.toDomain() } }.flowOn(Dispatchers.IO)
 
-    override suspend fun getActive(): ServerInstance? {
-        return dao.getActive()?.toDomain()
-    }
+    override suspend fun getActive() = withContext(Dispatchers.IO) { dao.getActive()?.toDomain() }
 
-    override suspend fun getById(id: Long): ServerInstance? {
-        return dao.getById(id)?.toDomain()
-    }
+    override suspend fun getById(id: Long) = withContext(Dispatchers.IO) { dao.getById(id)?.toDomain() }
 
-    override suspend fun add(instance: ServerInstance): Long {
-        val entity = instance.toEntity()
-        return dao.insert(entity)
+    override suspend fun addAndActivate(instance: ServerInstance) {
+        database.withTransaction {
+            setActive(dao.insert(instance.toEntity()))
+        }
     }
 
     override suspend fun update(instance: ServerInstance) {
-        dao.update(instance.toEntity())
+        val entity = withContext(Dispatchers.IO) { instance.toEntity() }
+        database.withTransaction {
+            val current = checkNotNull(dao.getById(instance.id)) { "服务器实例已不存在" }
+            dao.update(entity.copy(isActive = current.isActive))
+        }
     }
 
     override suspend fun remove(id: Long) {
@@ -54,8 +56,7 @@ class ServerRepositoryImpl(
     }
 
     override suspend fun setActive(id: Long) {
-        dao.deactivateAll()
-        dao.activateById(id)
+        check(dao.activateById(id) > 0) { "服务器实例已不存在" }
     }
 
     override suspend fun testConnection(instance: ServerInstance): String? {
@@ -99,7 +100,8 @@ class ServerRepositoryImpl(
         }
         val session = authenticate(instance)
         if (instance.authType == AuthType.PASSWORD) {
-            dao.updateSessionToken(instance.id, cryptoManager.encrypt(checkNotNull(session.token)))
+            val encrypted = withContext(Dispatchers.IO) { cryptoManager.encrypt(checkNotNull(session.token)) }
+            dao.updateSessionToken(instance.id, encrypted)
         }
         return session
     }

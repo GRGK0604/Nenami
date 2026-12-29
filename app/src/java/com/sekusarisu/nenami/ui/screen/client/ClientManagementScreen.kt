@@ -75,7 +75,8 @@ class ClientManagementScreen : Screen {
         }
 
         val directory = clientState.directory
-        val busy = pingState.isSaving || pingState.isReordering
+        val busy = pingState.isSaving || pingState.isReordering || pingState.editor != null ||
+            pingState.serverBindingEditor != null || pingState.pendingDeleteTask != null
         LaunchedEffect(activeSection, directory, busy) {
             if (activeSection == NodeAdminSection.PING && directory != null && !busy) {
                 pingViewModel.showDirectory(directory)
@@ -175,7 +176,7 @@ private fun ManagementNavigation(activeSection: NodeAdminSection, select: (NodeA
             selected = activeSection == NodeAdminSection.PING,
             onClick = { select(NodeAdminSection.PING) },
             icon = { Icon(Icons.Default.Speed, contentDescription = null) },
-            label = { Text(stringResource(R.string.client_management_nav_ping)) }
+            label = { Text(stringResource(R.string.ping_task_management_title)) }
         )
     }
 }

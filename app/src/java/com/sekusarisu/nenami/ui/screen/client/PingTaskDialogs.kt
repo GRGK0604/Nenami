@@ -35,7 +35,6 @@ internal fun PingTaskDialogs(
         PingTaskEditorDialog(
             editor = editor,
             clients = state.clients,
-            groupMembers = state.tasks.find { it.id == editor.taskId }?.groupMembers.orEmpty(),
             isSaving = state.isSaving,
             onDismiss = { onEvent(PingTaskManagementContract.Event.DismissEditor) },
             onNameChanged = { onEvent(PingTaskManagementContract.Event.EditorNameChanged(it)) },
@@ -69,7 +68,7 @@ internal fun PingTaskDialogs(
             onDismissRequest = { onEvent(PingTaskManagementContract.Event.DismissDelete) },
             title = { Text(stringResource(R.string.ping_task_management_delete_title)) },
             text = {
-                Text(stringResource(R.string.ping_task_management_delete_confirm, task.name))
+                Text(stringResource(R.string.delete_named_confirm, task.name))
             },
             confirmButton = {
                 TextButton(onClick = { onEvent(PingTaskManagementContract.Event.ConfirmDelete) }) {
@@ -97,17 +96,16 @@ private fun PingTaskEditorDialog(
     onTypeChanged: (PingTaskType) -> Unit,
     onIntervalChanged: (String) -> Unit,
     onToggleClient: (String) -> Unit,
-    groupMembers: Set<String>,
     onSave: () -> Unit
 ) {
     val draft: AdminPingTaskDraft = editor.draft
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 stringResource(
-                    if (editor.mode == PingTaskManagementContract.EditorMode.CREATE) {
+                    if (editor.original == null) {
                         R.string.ping_task_management_create
                     } else {
                         R.string.action_edit
@@ -144,7 +142,7 @@ private fun PingTaskEditorDialog(
                         clients.forEach { client ->
                             FilterChip(
                                 selected = draft.selectedClientUuids.contains(client.uuid),
-                                enabled = client.uuid !in groupMembers,
+                                enabled = !isSaving && client.uuid !in editor.original?.groupMembers.orEmpty(),
                                 onClick = { onToggleClient(client.uuid) },
                                 label = { Text(client.name.ifBlank { client.uuid }) }
                             )
@@ -179,7 +177,7 @@ private fun ServerBindingEditorDialog(
     val clientLabel = editor.client.name.ifBlank { editor.client.uuid }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSaving) onDismiss() },
         title = {
             Text(
                 stringResource(
@@ -216,7 +214,7 @@ private fun ServerBindingEditorDialog(
                         tasks.forEach { task ->
                             FilterChip(
                                 selected = task.id in editor.selectedTaskIds,
-                                enabled = editor.client.uuid !in task.groupMembers,
+                                enabled = !isSaving && editor.client.uuid !in task.groupMembers,
                                 onClick = { onToggleTask(task.id) },
                                 label = { Text(task.name) }
                             )

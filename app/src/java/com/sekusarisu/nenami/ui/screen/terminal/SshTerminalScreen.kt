@@ -97,7 +97,7 @@ class SshTerminalScreen(private val uuid: String, private val nodeName: String) 
                         onToggleCtrl = { viewModel.onEvent(SshTerminalContract.Event.ToggleCtrl) },
                         onToggleAlt = { viewModel.onEvent(SshTerminalContract.Event.ToggleAlt) },
                         onToggleFn = { viewModel.onEvent(SshTerminalContract.Event.ToggleFn) },
-                        isCursorAppMode = viewModel.terminalBridge::isCursorAppMode,
+                        isCursorAppMode = viewModel::isCursorAppMode,
                         modifier =
                                 Modifier.fillMaxWidth()
                                         .background(MaterialTheme.colorScheme.primaryContainer)
@@ -216,7 +216,7 @@ private fun TerminalStatus(state: SshTerminalContract.State, onBack: () -> Unit)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 TextButton(onClick = soundClick { onBack() }) {
-                    Text("返回", color = Color.White)
+                    Text(stringResource(R.string.action_back), color = Color.White)
                 }
             }
         }

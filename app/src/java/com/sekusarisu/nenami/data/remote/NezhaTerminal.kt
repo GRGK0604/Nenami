@@ -1,6 +1,7 @@
 package com.sekusarisu.nenami.data.remote
 
 import com.sekusarisu.nenami.domain.model.DashboardSession
+import com.sekusarisu.nenami.domain.model.dashboardUri
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.websocket.Frame
 import java.util.UUID

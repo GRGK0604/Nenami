@@ -3,7 +3,6 @@ package com.sekusarisu.nenami.data.local.dao
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.sekusarisu.nenami.data.local.entity.ServerInstanceEntity
@@ -17,10 +16,6 @@ interface ServerInstanceDao {
     @Query("SELECT * FROM server_instances ORDER BY created_at DESC")
     fun getAllFlow(): Flow<List<ServerInstanceEntity>>
 
-    /** 获取所有实例（一次性） */
-    @Query("SELECT * FROM server_instances ORDER BY created_at DESC")
-    suspend fun getAll(): List<ServerInstanceEntity>
-
     /** 获取当前激活的实例 */
     @Query("SELECT * FROM server_instances WHERE is_active = 1 LIMIT 1")
     suspend fun getActive(): ServerInstanceEntity?
@@ -30,7 +25,7 @@ interface ServerInstanceDao {
     suspend fun getById(id: Long): ServerInstanceEntity?
 
     /** 插入新实例 */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insert(entity: ServerInstanceEntity): Long
 
     /** 更新实例 */
@@ -39,12 +34,12 @@ interface ServerInstanceDao {
     /** 删除实例 */
     @Delete suspend fun delete(entity: ServerInstanceEntity)
 
-    /** 将所有实例设为非激活 */
-    @Query("UPDATE server_instances SET is_active = 0") suspend fun deactivateAll()
-
-    /** 将指定实例设为激活（先全部取消，再激活目标） */
-    @Query("UPDATE server_instances SET is_active = 1 WHERE id = :id")
-    suspend fun activateById(id: Long)
+    @Query("""
+        UPDATE server_instances SET is_active = (id = :id)
+        WHERE (is_active = 1 OR id = :id)
+          AND EXISTS (SELECT 1 FROM server_instances WHERE id = :id)
+    """)
+    suspend fun activateById(id: Long): Int
 
     /** 更新缓存的 JWT */
     @Query("UPDATE server_instances SET encrypted_jwt = :encryptedToken WHERE id = :id")

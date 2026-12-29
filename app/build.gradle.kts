@@ -47,6 +47,9 @@ android {
         }
     }
 
+    // 远程终端只用 Termux 的 JVM 模拟器和渲染器，不启动本地 PTY。
+    packaging.jniLibs.excludes += "**/libtermux.so"
+
     signingConfigs {
         create("release") {
             val ks = System.getenv("KEYSTORE_FILE")
@@ -63,7 +66,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
         }
     }

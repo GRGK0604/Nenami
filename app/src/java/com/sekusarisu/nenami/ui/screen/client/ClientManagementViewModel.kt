@@ -97,6 +97,7 @@ class ClientManagementViewModel(
                     copy(
                         directory = ClientDirectory(serverId, session.baseUrl, clients),
                         groups = groups,
+                        selectedGroup = selectedGroup?.takeIf { it in groups },
                         isLoading = false,
                         isRefreshing = false,
                         error = null
@@ -108,72 +109,44 @@ class ClientManagementViewModel(
     }
 
     private fun toggleSortMode(enabled: Boolean) {
-        if (enabled &&
-                        (currentState.searchQuery.isNotBlank() ||
-                                currentState.selectedGroup != null)
-        ) {
-            sendEffect(
-                    ManagementEffect.ShowToast(
-                            context.getString(R.string.client_management_sort_mode_requires_all)
-                    )
-            )
+        if (enabled && (currentState.searchQuery.isNotBlank() || currentState.selectedGroup != null)) {
+            val message = context.getString(R.string.client_management_sort_mode_requires_all)
+            sendEffect(ManagementEffect.ShowToast(message))
             return
         }
         setState { copy(isSortMode = enabled) }
     }
 
     private fun deletePendingClient() {
+        val directory = currentState.directory ?: return
         val target = currentState.pendingDeleteClient ?: return
         setState { copy(pendingDeleteClient = null) }
         screenModelScope.launch {
-            management.run(
-                    onError = { e ->
-                        sendEffect(
-                                ManagementEffect.ShowToast(
-                                        context.getString(
-                                                R.string.client_management_delete_failed,
-                                                e.message
-                                        )
-                                )
-                        )
-                    }
-            ) { session, _ ->
-                clientRepository.deleteClient(
-                        session = session,
-                        uuid = target.uuid
-                )
-                sendEffect(
-                        ManagementEffect.ShowToast(
-                                context.getString(R.string.client_management_deleted, target.name)
-                        )
-                )
+            management.run(directory, onError = { e ->
+                val message = context.getString(R.string.client_management_delete_failed, e.message)
+                sendEffect(ManagementEffect.ShowToast(message))
+            }) { session, _ ->
+                clientRepository.deleteClient(session, target.uuid)
+                sendEffect(ManagementEffect.ShowToast(context.getString(R.string.management_deleted, target.name)))
                 loadClients(refresh = true)
             }
         }
     }
 
     private fun commitReorder(orderedUuids: List<String>) {
-        val weights = reorderWeights(currentState.clients.map { it.uuid }, orderedUuids) ?: return
+        val state = currentState
+        val directory = state.directory ?: return
+        if (!state.isSortMode || state.isReordering || state.isRefreshing) return
+        val weights = reorderWeights(directory.clients.map { it.uuid }, orderedUuids) ?: return
         setState { copy(isReordering = true) }
         screenModelScope.launch {
-            management.run(
-                    onError = { e ->
-                        setState { copy(isReordering = false, isSortMode = false) }
-                        loadClients(refresh = true)
-                        sendEffect(
-                                ManagementEffect.ShowToast(
-                                        context.getString(
-                                                R.string.client_management_reorder_failed,
-                                                e.message
-                                        )
-                                )
-                        )
-                    }
-            ) { session, _ ->
-                clientRepository.reorderClients(
-                        session = session,
-                        weights = weights
-                )
+            management.run(directory, onError = { e ->
+                setState { copy(isReordering = false, isSortMode = false) }
+                loadClients(refresh = true)
+                val message = context.getString(R.string.client_management_reorder_failed, e.message)
+                sendEffect(ManagementEffect.ShowToast(message))
+            }) { session, _ ->
+                clientRepository.reorderClients(session, weights)
                 setState { copy(isReordering = false) }
                 loadClients(refresh = true)
             }
@@ -182,21 +155,11 @@ class ClientManagementViewModel(
 
     private fun applyFilters() {
         val state = currentState
-        val query = state.searchQuery.trim().lowercase()
-        val filtered =
-                state.clients.filter { client ->
-                    val matchesSearch =
-                            query.isBlank() ||
-                                    client.name.lowercase().contains(query) ||
-                                    client.group.lowercase().contains(query) ||
-                                    client.region.lowercase().contains(query) ||
-                                    client.os.lowercase().contains(query) ||
-                                    client.cpuName.lowercase().contains(query) ||
-                                    client.remark.lowercase().contains(query)
-                    val matchesGroup =
-                            state.selectedGroup == null || state.selectedGroup in client.groups.values
-                    matchesSearch && matchesGroup
-                }
+        val query = state.searchQuery.trim()
+        val filtered = state.clients.filter { client ->
+            (state.selectedGroup == null || state.selectedGroup in client.groups.values) &&
+                (client.matchesSearch(query) || client.cpuName.contains(query, ignoreCase = true))
+        }
         setState { copy(filteredClients = filtered) }
     }
 }

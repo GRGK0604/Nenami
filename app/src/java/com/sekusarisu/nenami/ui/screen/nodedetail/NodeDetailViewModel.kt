@@ -7,7 +7,7 @@ import com.sekusarisu.nenami.domain.model.*
 import com.sekusarisu.nenami.domain.repository.NodeRepository
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
-import com.sekusarisu.nenami.ui.screen.isSessionAuthError
+import com.sekusarisu.nenami.ui.screen.withActiveSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -25,6 +25,8 @@ class NodeDetailViewModel(
     private var pingJob: Job? = null
     private var session: DashboardSession? = null
     private var now = 0L
+    private var loadDay: List<LoadRecord>? = null
+    private var pingDay: List<PingTask>? = null
     private val realtime = ArrayDeque<LoadRecord>(120)
 
     fun onScreenStarted() {
@@ -37,11 +39,14 @@ class NodeDetailViewModel(
         session = null
         loadJob?.cancel()
         pingJob?.cancel()
+        loadDay = null
+        pingDay = null
     }
 
     override fun onEvent(event: NodeDetailContract.Event) {
         when (event) {
-            NodeDetailContract.Event.Refresh, NodeDetailContract.Event.Retry -> startStream()
+            NodeDetailContract.Event.Refresh -> startStream(refresh = true)
+            NodeDetailContract.Event.Retry -> startStream()
             is NodeDetailContract.Event.LoadHoursChanged -> {
                 setState { copy(selectedLoadHours = event.hours) }
                 loadRecords()
@@ -53,98 +58,104 @@ class NodeDetailViewModel(
         }
     }
 
-    private fun startStream() {
+    private fun startStream(refresh: Boolean = false) {
         onScreenStopped()
-        setState { copy(isLoading = node == null, error = null) }
+        setState { copy(isLoading = node == null, isRefreshing = refresh, error = null) }
         stream = screenModelScope.launch {
-            var server: ServerInstance? = null
-            try {
-                server = serverRepository.getActive()
-                    ?: error(context.getString(R.string.error_no_server_selected))
-                val connection = serverRepository.ensureSession(server)
+            serverRepository.withActiveSession(context, onError = { e, recovery ->
+                val message = context.getString(R.string.node_load_failed, e.message)
+                setState { copy(isLoading = false, isRefreshing = false, error = message) }
+                if (recovery != null) {
+                    sendEffect(NodeDetailContract.Effect.ShowToast(message))
+                    sendEffect(NodeDetailContract.Effect.RecoverSession(recovery))
+                }
+            }) { connection, server ->
                 nodeRepository.observeNodes(connection).collect { snapshot ->
                     val node = snapshot.nodes.find { it.uuid == uuid }
                         ?: error(context.getString(R.string.node_detail_not_found))
                     now = snapshot.now
-                    if (node.isOnline) appendSample(node)
+                    val newSample = node.isOnline && realtime.lastOrNull()?.timeMillis != now
+                    if (newSample) appendSample(node)
                     setState {
                         copy(
                             node = node,
                             isLoading = false,
                             authType = server.authType,
-                            realtimeLoadChartData = realtime.chart()
+                            isRefreshing = false,
+                            loadRecords = if (newSample && selectedLoadHours == 0) realtime.toList() else loadRecords
                         )
                     }
                     if (session == null) {
                         session = connection
-                        loadRecords()
+                        if (currentState.selectedLoadHours != 0) loadRecords()
                         loadPing()
                     }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val message = context.getString(R.string.node_detail_load_failed, e.message)
-                setState { copy(isLoading = false, error = message) }
-                if (server != null && e.isSessionAuthError()) {
-                    when (server.authType) {
-                        AuthType.PAT -> sendEffect(NodeDetailContract.Effect.NavigateToServerEdit(server.id))
-                        AuthType.PASSWORD -> sendEffect(NodeDetailContract.Effect.NavigateToServerRelogin(server.id))
-                        AuthType.GUEST -> return@launch
-                    }
-                    sendEffect(NodeDetailContract.Effect.ShowToast(message))
                 }
             }
         }
     }
 
     private fun appendSample(node: Node) {
-        if (realtime.lastOrNull()?.timeMillis == now) return
         if (realtime.size == 120) realtime.removeFirst()
         realtime.addLast(LoadRecord(
             timeMillis = now,
             cpu = node.cpuUsage,
-            ramPercent = if (node.memTotal > 0) node.memUsed * 100.0 / node.memTotal else 0.0,
-            netIn = node.netIn,
-            netOut = node.netOut,
-            process = node.processes,
-            connections = node.tcp,
-            connectionsUdp = node.udp
+            ramPercent = if (node.memTotal > 0) node.memUsed * 100.0 / node.memTotal else null,
+            netIn = node.netIn.toDouble(),
+            netOut = node.netOut.toDouble(),
+            process = node.processes.toDouble(),
+            connections = node.tcp.toDouble(),
+            connectionsUdp = node.udp.toDouble()
         ))
     }
 
     private fun loadRecords() {
-        loadJob?.cancel()
         val hours = currentState.selectedLoadHours
+        if (hours == 0) {
+            setState { copy(loadRecords = realtime.toList(), isLoadRecordsLoading = false) }
+            return
+        }
+        val records = loadDay
+        if (records != null) {
+            val window = (now - hours * 3_600_000L)..now
+            setState { copy(loadRecords = records.filter { it.timeMillis in window }, isLoadRecordsLoading = false) }
+            return
+        }
+        setState { copy(isLoadRecordsLoading = true, loadRecords = emptyList()) }
         val connection = session ?: return
         val node = currentState.node ?: return
-        setState { copy(isLoadRecordsLoading = hours > 0, loadChartData = NodeDetailContract.LoadChartData()) }
-        if (hours == 0) return
+        if (loadJob?.isActive == true) return
         loadJob = screenModelScope.launch {
             try {
-                val records = nodeRepository.loadHistory(connection, node, now, hours)
-                setState { copy(loadChartData = records.chart(), isLoadRecordsLoading = false) }
+                loadDay = nodeRepository.loadHistory(connection, node)
+                loadRecords()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 setState { copy(isLoadRecordsLoading = false) }
-                reportHistoryError(e)
+                if (currentState.selectedLoadHours != 0) reportHistoryError(e)
             }
         }
     }
 
     private fun loadPing() {
-        pingJob?.cancel()
+        val tasks = pingDay
+        if (tasks != null) {
+            val window = (now - currentState.selectedPingHours * 3_600_000L)..now
+            val visible = tasks.mapNotNull { task ->
+                val points = task.points.filter { it.timeMillis in window }
+                if (points.isEmpty()) null else task.copy(points = points)
+            }
+            setState { copy(pingTasks = visible, isPingRecordsLoading = false) }
+            return
+        }
+        setState { copy(isPingRecordsLoading = true, pingTasks = emptyList()) }
         val connection = session ?: return
-        val hours = currentState.selectedPingHours
-        setState { copy(isPingRecordsLoading = true, pingTasks = emptyList(), pingChartByTaskId = emptyMap()) }
+        if (pingJob?.isActive == true) return
         pingJob = screenModelScope.launch {
             try {
-                val history = nodeRepository.pingHistory(connection, uuid, now, hours)
-                val charts = history.records.groupBy { it.taskId }.mapValues { (_, points) ->
-                    NodeDetailContract.PingChartData(points.map { it.value }, points.map { it.timeMillis })
-                }
-                setState { copy(pingTasks = history.tasks, pingChartByTaskId = charts, isPingRecordsLoading = false) }
+                pingDay = nodeRepository.pingHistory(connection, uuid)
+                loadPing()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -158,15 +169,4 @@ class NodeDetailViewModel(
         val message = context.getString(R.string.node_detail_records_failed, error.message)
         sendEffect(NodeDetailContract.Effect.ShowToast(message))
     }
-
-    private fun List<LoadRecord>.chart() = NodeDetailContract.LoadChartData(
-        timestamps = map { it.timeMillis },
-        cpuSeries = map { it.cpu },
-        ramSeries = map { it.ramPercent },
-        netInSeries = map { it.netIn.toDouble() },
-        netOutSeries = map { it.netOut.toDouble() },
-        tcpSeries = map { it.connections },
-        udpSeries = map { it.connectionsUdp },
-        processSeries = map { it.process.toDouble() }
-    )
 }

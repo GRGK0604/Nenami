@@ -149,7 +149,7 @@ fun ServerReLoginContent(
                             strokeWidth = 2.dp
                     )
                 } else {
-                    Text(stringResource(R.string.server_relogin_action))
+                    Text(stringResource(R.string.server_relogin_title))
                 }
             }
         }

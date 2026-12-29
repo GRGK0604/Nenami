@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -23,17 +20,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @Composable
 internal fun ClientManagementPane(
@@ -43,55 +34,31 @@ internal fun ClientManagementPane(
     onNavigateToEdit: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val lazyListState = rememberLazyListState()
-    var sortModeClients by remember(state.clients, state.isSortMode) { mutableStateOf(state.clients) }
-    val displayedClients = if (state.isSortMode) sortModeClients else state.filteredClients
-    val reorderableLazyListState =
-        rememberReorderableLazyListState(lazyListState = lazyListState) { from, to ->
-            if (!state.isSortMode || state.isReordering) return@rememberReorderableLazyListState
-            sortModeClients = sortModeClients.moveItem(from.index, to.index)
-        }
-
+    val displayed = if (state.isSortMode) state.clients else state.filteredClients
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = { onEvent(ClientManagementContract.Event.Refresh) },
         modifier = modifier
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            ClientFilters(state, displayedClients.size, onEvent)
-            if (displayedClients.isEmpty()) {
-                Text(stringResource(R.string.client_management_empty), style = MaterialTheme.typography.bodyMedium)
-            } else {
-                LazyColumn(state = lazyListState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(displayedClients, key = { it.uuid }) { client ->
-                        if (state.isSortMode) {
-                            ReorderableItem(state = reorderableLazyListState, key = client.uuid) { isDragging ->
-                                SortModeClientCard(
-                                    client = client,
-                                    isDragging = isDragging,
-                                    modifier = Modifier.longPressDraggableHandle(
-                                        enabled = !state.isReordering,
-                                        onDragStopped = {
-                                            val order = sortModeClients.map { it.uuid }
-                                            onEvent(ClientManagementContract.Event.CommitReorder(order))
-                                        }
-                                    )
-                                )
-                            }
-                        } else {
-                            ClientCard(
-                                client = client,
-                                maskIpAddress = state.maskIpAddress,
-                                onShowInstallCommand = {
-                                    onEvent(ClientManagementContract.Event.ShowInstallCommandClicked)
-                                },
-                                onOpenTerminal = { onOpenTerminal(client.uuid, client.name) },
-                                onEdit = { onNavigateToEdit(client.uuid) },
-                                onDelete = { onEvent(ClientManagementContract.Event.DeleteClicked(client.uuid)) }
-                            )
-                        }
-                    }
-                }
+            ClientFilters(state, displayed.size, onEvent)
+            ManagementList(
+                rows = displayed,
+                key = { it.uuid },
+                emptyMessage = R.string.client_management_empty,
+                sorting = state.isSortMode,
+                busy = state.isReordering || state.isRefreshing,
+                onCommit = { onEvent(ClientManagementContract.Event.CommitReorder(it)) },
+                sortCard = { client, dragging, handle -> SortModeClientCard(client, dragging, handle) }
+            ) { client ->
+                ClientCard(
+                    client = client,
+                    maskIpAddress = state.maskIpAddress,
+                    onShowInstallCommand = { onEvent(ClientManagementContract.Event.ShowInstallCommandClicked) },
+                    onOpenTerminal = { onOpenTerminal(client.uuid, client.name) },
+                    onEdit = { onNavigateToEdit(client.uuid) },
+                    onDelete = { onEvent(ClientManagementContract.Event.DeleteClicked(client.uuid)) }
+                )
             }
         }
     }
@@ -118,7 +85,7 @@ private fun ClientFilters(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            stringResource(R.string.client_management_total_count, count, state.clients.size),
+            stringResource(R.string.management_total_count, count, state.clients.size),
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(modifier = Modifier.weight(1f))
@@ -130,12 +97,9 @@ private fun ClientFilters(
             enabled = !state.isSortMode
         )
         Spacer(modifier = Modifier.width(12.dp))
-        Text(stringResource(R.string.client_management_sort_mode), style = MaterialTheme.typography.bodyMedium)
-        Spacer(modifier = Modifier.width(8.dp))
-        Switch(
-            checked = state.isSortMode,
-            onCheckedChange = { onEvent(ClientManagementContract.Event.ToggleSortMode(it)) }
-        )
+        SortToggle(state.isSortMode, state.isReordering || state.isRefreshing) {
+            onEvent(ClientManagementContract.Event.ToggleSortMode(it))
+        }
     }
     Spacer(modifier = Modifier.height(8.dp))
     Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -156,18 +120,7 @@ private fun ClientFilters(
         }
     }
     Spacer(modifier = Modifier.height(12.dp))
-    if (state.isSortMode) SortHint(R.string.client_management_sort_mode_hint)
-    if (state.isReordering) SortHint(R.string.client_management_reordering)
-}
-
-@Composable
-private fun SortHint(message: Int) {
-    Text(
-        text = stringResource(message),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.primary
-    )
-    Spacer(modifier = Modifier.height(8.dp))
+    SortHint(state.isSortMode, state.isReordering)
 }
 
 @Composable
@@ -191,7 +144,7 @@ private fun ClientDialogs(
             text = {
                 Text(
                     stringResource(
-                        R.string.client_management_delete_confirm,
+                        R.string.delete_named_confirm,
                         client.name
                     )
                 )

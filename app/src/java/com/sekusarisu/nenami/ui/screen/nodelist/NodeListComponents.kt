@@ -96,14 +96,14 @@ internal fun OverviewCard(
                         onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ALL) }
                 )
                 StatItem(
-                        label = stringResource(R.string.node_stat_online),
+                        label = stringResource(R.string.node_status_online),
                         value = onlineCount.toString(),
                         color = MaterialTheme.colorScheme.primary,
                         isSelected = statusFilter == NodeListContract.StatusFilter.ONLINE,
                         onClick = soundClick { onStatusFilterSelected(NodeListContract.StatusFilter.ONLINE) }
                 )
                 StatItem(
-                        label = stringResource(R.string.node_stat_offline),
+                        label = stringResource(R.string.node_status_offline),
                         value = offlineCount.toString(),
                         color = MaterialTheme.colorScheme.error,
                         isSelected = statusFilter == NodeListContract.StatusFilter.OFFLINE,

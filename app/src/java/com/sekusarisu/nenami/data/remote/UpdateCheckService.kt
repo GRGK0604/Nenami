@@ -8,6 +8,7 @@ import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +34,8 @@ class UpdateCheckService {
             val response = httpClient.get(UPDATE_URL) { accept(ContentType.Application.Json) }
             val body = response.bodyAsText()
             json.decodeFromString<UpdateInfoDto>(body)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Failed to check for update", e)
             null

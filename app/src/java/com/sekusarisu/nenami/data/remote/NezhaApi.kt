@@ -1,6 +1,7 @@
 package com.sekusarisu.nenami.data.remote
 
 import com.sekusarisu.nenami.domain.model.DashboardSession
+import com.sekusarisu.nenami.domain.model.dashboardUri
 import com.sekusarisu.nenami.domain.repository.SessionExpiredException
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
@@ -21,15 +22,6 @@ import kotlinx.serialization.json.*
 internal val nezhaJson = Json { ignoreUnknownKeys = true }
 
 internal fun JsonElement.items(): JsonArray = if (this == JsonNull) JsonArray(emptyList()) else jsonArray
-
-internal fun dashboardUri(baseUrl: String): URI {
-    val uri = URI(baseUrl.trim().trimEnd('/'))
-    require(uri.scheme in listOf("https", "http") && uri.host != null &&
-        uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
-        "Nezha 面板地址无效"
-    }
-    return uri
-}
 
 internal fun responseData(status: Int, body: String): JsonElement {
     val envelope = runCatching { nezhaJson.parseToJsonElement(body).jsonObject }.getOrNull()

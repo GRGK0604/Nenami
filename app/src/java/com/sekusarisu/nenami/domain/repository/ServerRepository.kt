@@ -7,9 +7,6 @@ import kotlinx.coroutines.flow.Flow
 /** 服务端实例仓库接口 */
 interface ServerRepository {
 
-    /** 获取所有实例（一次性） */
-    suspend fun getAll(): List<ServerInstance>
-
     /** 获取所有实例（Flow，实时更新） */
     fun getAllFlow(): Flow<List<ServerInstance>>
 
@@ -19,12 +16,7 @@ interface ServerRepository {
     /** 根据 ID 获取实例 */
     suspend fun getById(id: Long): ServerInstance?
 
-    /**
-     * 添加新实例
-     *
-     * @return 新实例的 ID
-     */
-    suspend fun add(instance: ServerInstance): Long
+    suspend fun addAndActivate(instance: ServerInstance)
 
     /** 更新实例 */
     suspend fun update(instance: ServerInstance)

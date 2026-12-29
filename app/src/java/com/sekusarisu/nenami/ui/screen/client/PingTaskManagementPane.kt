@@ -10,35 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.PingTaskType
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PingTaskManagementPane(
     state: PingTaskManagementContract.State,
@@ -88,74 +78,33 @@ internal fun PingTaskManagementPane(
     PingTaskDialogs(state, onEvent)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskViewSection(
     state: PingTaskManagementContract.State,
     onEvent: (PingTaskManagementContract.Event) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val lazyListState = rememberLazyListState()
-    var sortModeTasks by remember(state.tasks, state.isSortMode) { mutableStateOf(state.tasks) }
-    val displayedTasks = if (state.isSortMode) sortModeTasks else state.filteredTasks
-    val reorderableLazyListState =
-        rememberReorderableLazyListState(lazyListState = lazyListState) { from, to ->
-            if (!state.isSortMode || state.isReordering) return@rememberReorderableLazyListState
-            sortModeTasks = sortModeTasks.moveItem(from.index, to.index)
-        }
-
+    val clientNames = remember(state.clients) {
+        state.clients.associate { it.uuid to it.name.ifBlank { it.uuid } }
+    }
+    val displayed = if (state.isSortMode) state.tasks else state.filteredTasks
     Column(modifier = modifier.fillMaxSize()) {
-        TaskFilters(state, displayedTasks.size, onEvent)
-
-        if (displayedTasks.isEmpty()) {
-            Text(
-                text = stringResource(R.string.ping_task_management_empty),
-                style = MaterialTheme.typography.bodyMedium
+        TaskFilters(state, displayed.size, onEvent)
+        ManagementList(
+            rows = displayed,
+            key = { it.id },
+            emptyMessage = R.string.ping_task_management_empty,
+            sorting = state.isSortMode,
+            busy = state.isReordering || state.isRefreshing || state.isSaving,
+            onCommit = { onEvent(PingTaskManagementContract.Event.CommitReorder(it)) },
+            sortCard = { task, dragging, handle -> SortModePingTaskCard(task, clientNames, dragging, handle) }
+        ) { task ->
+            PingTaskCard(
+                task = task,
+                clientNameMap = clientNames,
+                onEdit = { onEvent(PingTaskManagementContract.Event.EditClicked(task.id)) },
+                onDelete = { onEvent(PingTaskManagementContract.Event.DeleteClicked(task.id)) }
             )
-        } else {
-            LazyColumn(
-                state = lazyListState,
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                itemsIndexed(items = displayedTasks, key = { _, task -> task.id }) { _, task ->
-                    if (state.isSortMode) {
-                        ReorderableItem(state = reorderableLazyListState, key = task.id) { isDragging ->
-                            SortModePingTaskCard(
-                                task = task,
-                                clients = state.clients,
-                                isDragging = isDragging,
-                                modifier =
-                                    Modifier.longPressDraggableHandle(
-                                        enabled = !state.isReordering,
-                                        onDragStopped = {
-                                            onEvent(
-                                                PingTaskManagementContract.Event.CommitReorder(
-                                                    sortModeTasks.map { it.id }
-                                                )
-                                            )
-                                        }
-                                    )
-                            )
-                        }
-                    } else {
-                        PingTaskCard(
-                            task = task,
-                            clients = state.clients,
-                            onEdit = {
-                                onEvent(PingTaskManagementContract.Event.EditClicked(task.id))
-                            },
-                            onDelete = {
-                                onEvent(PingTaskManagementContract.Event.DeleteClicked(task.id))
-                            }
-                        )
-                    }
-                }
-
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
         }
     }
 }
@@ -166,6 +115,13 @@ private fun ServerViewSection(
     onEvent: (PingTaskManagementContract.Event) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tasksByClient = remember(state.tasks) {
+        val names = mutableMapOf<String, MutableList<String>>()
+        for (task in state.tasks) {
+            for (id in task.clients) names.getOrPut(id) { mutableListOf() }.add(task.name)
+        }
+        names
+    }
     if (state.filteredClients.isEmpty()) {
         Column(modifier = modifier.fillMaxSize()) {
             Text(
@@ -203,13 +159,9 @@ private fun ServerViewSection(
         }
 
         items(items = state.filteredClients, key = { it.uuid }) { client ->
-            val boundTaskLabels =
-                state.tasks
-                    .filter { task -> client.uuid in task.clients }
-                    .map { task -> task.name }
             ServerBindingCard(
                 client = client,
-                boundTaskLabels = boundTaskLabels,
+                boundTaskLabels = tasksByClient[client.uuid].orEmpty(),
                 onEdit = {
                     onEvent(
                         PingTaskManagementContract.Event.EditServerBindingClicked(client.uuid)
@@ -301,22 +253,14 @@ private fun TaskFilters(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = stringResource(R.string.ping_task_management_total_count, displayedCount, state.tasks.size),
+            text = stringResource(R.string.management_total_count, displayedCount, state.tasks.size),
             style = MaterialTheme.typography.bodyMedium
         )
 
         Spacer(modifier = Modifier.weight(1f))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.ping_task_management_sort_mode),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Switch(
-                checked = state.isSortMode,
-                onCheckedChange = { onEvent(PingTaskManagementContract.Event.ToggleSortMode(it)) }
-            )
+        SortToggle(state.isSortMode, state.isReordering || state.isRefreshing || state.isSaving) {
+            onEvent(PingTaskManagementContract.Event.ToggleSortMode(it))
         }
     }
 
@@ -346,21 +290,5 @@ private fun TaskFilters(
 
     Spacer(modifier = Modifier.height(12.dp))
 
-    if (state.isSortMode) {
-        Text(
-            text = stringResource(R.string.ping_task_management_sort_mode_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-    }
-
-    if (state.isReordering) {
-        Text(
-            text = stringResource(R.string.ping_task_management_reordering),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-    }
+    SortHint(state.isSortMode, state.isReordering)
 }

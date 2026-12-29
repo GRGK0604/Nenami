@@ -17,8 +17,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,12 +40,11 @@ import com.sekusarisu.nenami.domain.model.PingTaskType
 @Composable
 internal fun PingTaskCard(
     task: AdminPingTask,
-    clients: List<ManagedClient>,
+    clientNameMap: Map<String, String>,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val clientNameMap = clients.associateBy({ it.uuid }, { it.name.ifBlank { it.uuid } })
     val clientLabels = task.clients.map { uuid -> clientNameMap[uuid] ?: uuid }
 
     OutlinedCard(
@@ -91,14 +88,7 @@ internal fun PingTaskCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 clientLabels.forEach { label ->
-                    AssistChip(
-                        colors =
-                            AssistChipDefaults.assistChipColors(
-                                MaterialTheme.colorScheme.primaryContainer
-                            ),
-                        onClick = {},
-                        label = { Text(label) }
-                    )
+                    PingTaskBadge(label)
                 }
             }
 
@@ -172,14 +162,7 @@ internal fun ServerBindingCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     boundTaskLabels.forEach { label ->
-                        AssistChip(
-                            colors =
-                                AssistChipDefaults.assistChipColors(
-                                    MaterialTheme.colorScheme.primaryContainer
-                                ),
-                            onClick = {},
-                            label = { Text(label) }
-                        )
+                        PingTaskBadge(label)
                     }
                 }
             }
@@ -190,11 +173,10 @@ internal fun ServerBindingCard(
 @Composable
 internal fun SortModePingTaskCard(
     task: AdminPingTask,
-    clients: List<ManagedClient>,
+    clientNameMap: Map<String, String>,
     isDragging: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val clientNameMap = clients.associateBy({ it.uuid }, { it.name.ifBlank { it.uuid } })
     val previewClients =
         task.clients.take(3).map { uuid -> clientNameMap[uuid] ?: uuid }.joinToString(" · ")
 

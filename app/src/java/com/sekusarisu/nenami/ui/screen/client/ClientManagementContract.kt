@@ -7,6 +7,11 @@ import com.sekusarisu.nenami.mvi.UiState
 // 每次成功刷新都产生一个新快照，即使服务器列表未变，监测任务也可能已变。
 class ClientDirectory(val serverId: Long, val baseUrl: String, val clients: List<ManagedClient>)
 
+internal fun ManagedClient.matchesSearch(query: String): Boolean =
+    query.isBlank() || name.contains(query, ignoreCase = true) || group.contains(query, ignoreCase = true) ||
+        region.contains(query, ignoreCase = true) || os.contains(query, ignoreCase = true) ||
+        remark.contains(query, ignoreCase = true)
+
 object ClientManagementContract {
 
     data class State(

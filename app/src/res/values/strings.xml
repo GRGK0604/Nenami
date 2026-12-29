@@ -10,19 +10,17 @@
     <string name="action_save">保存</string>
     <string name="action_retry">重试</string>
     <string name="action_search">搜索</string>
-    <string name="action_settings">设置</string>
     <string name="action_close">关闭</string>
 
     <!-- 服务器管理 -->
     <string name="server_management">服务器管理</string>
     <string name="server_add">添加服务器</string>
     <string name="server_edit">编辑服务器</string>
-    <string name="server_add_fab_desc">添加服务器</string>
     <string name="server_empty_title">还没有服务器</string>
     <string name="server_empty_subtitle">点击右下角的 + 按钮添加第一个实例</string>
     <string name="server_active_badge">当前活跃</string>
     <string name="server_delete_title">删除服务器</string>
-    <string name="server_delete_confirm">确定要删除「%s」吗？此操作不可恢复。</string>
+    <string name="delete_named_confirm">确定要删除「%s」吗？此操作不可恢复。</string>
     <string name="server_switched">已切换服务器</string>
     <string name="server_switch_failed">切换失败: %s</string>
     <string name="server_deleted">已删除</string>
@@ -31,7 +29,6 @@
     <string name="server_relogin_title">重新登录</string>
     <string name="server_relogin_target">目标服务器：%s</string>
     <string name="server_relogin_desc">当前会话已失效，请重新验证账号。</string>
-    <string name="server_relogin_action">重新登录</string>
     <string name="server_relogin_success">重新登录成功</string>
     <string name="server_relogin_failed">重新登录失败: %s</string>
 
@@ -64,12 +61,9 @@
     <string name="node_list">节点列表</string>
     <string name="node_search_hint">搜索节点…</string>
     <string name="node_stat_total">总数</string>
-    <string name="node_stat_online">在线</string>
-    <string name="node_stat_offline">离线</string>
     <string name="node_filter_all">全部</string>
     <string name="node_loading">正在加载节点数据…</string>
     <string name="node_load_failed">加载失败: %s</string>
-    <string name="node_refresh_failed">刷新失败: %s</string>
     <string name="node_no_match">没有找到匹配的节点</string>
     <string name="node_group_empty">该分组下没有节点</string>
     <string name="node_no_data">暂无节点数据</string>
@@ -84,18 +78,18 @@
     <string name="node_net_traffic">总流量</string>
     <string name="client_management_title">客户端管理</string>
     <string name="client_management_search">搜索客户端…</string>
-    <string name="client_management_total_count">已显示 %1$d / %2$d</string>
+    <string name="management_total_count">已显示 %1$d / %2$d</string>
     <string name="client_management_mask_ip">IP 打码</string>
-    <string name="client_management_sort_mode">排序模式</string>
-    <string name="client_management_sort_mode_hint">长按卡片可拖拽排序</string>
+    <string name="management_sort_mode">排序模式</string>
+    <string name="management_sort_mode_hint">长按卡片可拖拽排序</string>
     <string name="client_management_sort_mode_requires_all">请先清除搜索和分组筛选，再进入排序模式</string>
     <string name="client_management_empty">没有匹配的客户端</string>
     <string name="client_management_load_failed">加载客户端失败: %s</string>
     <string name="client_management_refresh_failed">刷新客户端失败: %s</string>
-    <string name="client_management_deleted">已删除「%s」</string>
+    <string name="management_deleted">已删除「%s」</string>
     <string name="client_management_delete_failed">删除客户端失败: %s</string>
     <string name="client_management_reorder_failed">更新排序失败: %s</string>
-    <string name="client_management_reordering">正在更新排序…</string>
+    <string name="management_reordering">正在更新排序…</string>
     <string name="client_management_guest_unsupported">游客模式不支持客户端管理</string>
     <string name="client_management_hidden_badge">已隐藏</string>
     <string name="client_management_install_command_title">安装 Nezha Agent</string>
@@ -103,12 +97,10 @@
     <string name="client_open_dashboard">打开面板</string>
     <string name="client_management_ip_copied">IP 已复制</string>
     <string name="client_management_delete_title">删除客户端</string>
-    <string name="client_management_delete_confirm">确定要删除「%s」吗？此操作不可恢复。</string>
     <string name="client_management_ipv4">IPv4: %s</string>
     <string name="client_management_ipv6">IPv6: %s</string>
     <string name="client_management_create">新建客户端</string>
     <string name="client_management_nav_clients">客户端</string>
-    <string name="client_management_nav_ping">延迟监测</string>
     <string name="client_edit_title">编辑客户端</string>
     <string name="client_edit_load_failed">加载客户端详情失败: %s</string>
     <string name="client_edit_saved">客户端已保存</string>
@@ -120,7 +112,6 @@
     <string name="client_edit_hidden">对游客隐藏</string>
     <string name="ping_task_management_title">延迟监测</string>
     <string name="ping_task_management_search">搜索延迟监测…</string>
-    <string name="ping_task_management_total_count">已显示 %1$d / %2$d</string>
     <string name="ping_task_management_create">新建延迟监测</string>
     <string name="ping_task_management_empty">没有匹配的延迟监测</string>
     <string name="ping_task_management_load_failed">加载延迟监测失败: %s</string>
@@ -128,13 +119,9 @@
     <string name="ping_task_management_save_failed">保存延迟监测失败: %s</string>
     <string name="ping_task_management_created">延迟监测已创建</string>
     <string name="ping_task_management_saved">延迟监测已保存</string>
-    <string name="ping_task_management_deleted">已删除「%s」</string>
     <string name="ping_task_management_delete_failed">删除延迟监测失败: %s</string>
     <string name="ping_task_management_reorder_failed">更新延迟监测排序失败: %s</string>
-    <string name="ping_task_management_reordering">正在更新延迟监测排序…</string>
     <string name="ping_task_management_guest_unsupported">游客模式不支持延迟监测</string>
-    <string name="ping_task_management_sort_mode">排序模式</string>
-    <string name="ping_task_management_sort_mode_hint">长按卡片可拖拽排序</string>
     <string name="ping_task_management_sort_mode_requires_all">请先清除搜索和类型筛选，再进入排序模式</string>
     <string name="ping_task_management_target">目标地址</string>
     <string name="ping_task_management_type">检测类型</string>
@@ -142,7 +129,6 @@
     <string name="ping_task_management_no_clients">当前没有可选客户端</string>
     <string name="ping_task_management_interval_label">间隔（秒）</string>
     <string name="ping_task_management_delete_title">删除延迟监测</string>
-    <string name="ping_task_management_delete_confirm">确定要删除「%s」吗？此操作不可恢复。</string>
     <string name="ping_task_type_icmp">ICMP</string>
     <string name="ping_task_type_tcp">TCP</string>
     <string name="ping_task_type_http">HTTP</string>
@@ -167,18 +153,15 @@
     <string name="node_detail_swap">交换空间</string>
     <string name="node_detail_disk">磁盘</string>
     <string name="node_detail_net_speed">网络速度</string>
-    <string name="node_detail_net_traffic">总流量</string>
     <string name="node_detail_connections">连接</string>
     <string name="node_detail_process">进程</string>
     <string name="node_detail_load">负载</string>
-    <string name="node_detail_uptime">运行时长</string>
     <string name="node_detail_load_chart">负载图表</string>
     <string name="node_detail_ping_chart">延迟监控</string>
     <string name="node_detail_no_records">暂无记录数据</string>
     <string name="node_detail_chart_loading">加载中</string>
     <string name="node_detail_loading">正在加载详情…</string>
     <string name="node_detail_not_found">未找到该节点</string>
-    <string name="node_detail_load_failed">加载失败: %s</string>
     <string name="node_detail_records_failed">获取记录失败: %s</string>
     <string name="node_detail_realtime">实时</string>
 
@@ -194,19 +177,7 @@
     <string name="settings_about">关于</string>
     <string name="settings_general">通用</string>
     <string name="settings_ui">界面</string>
-    <string name="settings_backup">备份</string>
     <string name="settings_others">其他</string>
-    <string name="settings_export_config">导出配置</string>
-    <string name="settings_export_config_desc">将服务器配置导出为 JSON 文件</string>
-    <string name="settings_import_config">导入配置</string>
-    <string name="settings_import_config_desc">从 JSON 文件合并导入服务器配置</string>
-    <string name="settings_export_success">已导出 %1$d 台服务器</string>
-    <string name="settings_export_failed">导出失败: %1$s</string>
-    <string name="settings_import_success">导入完成，新增 %1$d 台服务器，更新 %2$d 台</string>
-    <string name="settings_import_skipped">已跳过 %1$d 台无效服务器</string>
-    <string name="settings_import_failed">导入失败: %1$s</string>
-    <string name="settings_backup_unknown_error">未知错误</string>
-    <string name="about_title">关于</string>
     <string name="about_github">GitHub 仓库</string>
     <string name="about_github_desc">查看源代码与项目信息</string>
     <string name="about_version">当前版本</string>
@@ -225,6 +196,9 @@
     <string name="theme_yellow">金黄</string>
 
     <string name="action_ssh_terminal">SSH 终端</string>
+    <string name="ssh_auth_failed">SSH 连接被拒绝，请检查认证信息</string>
+    <string name="ssh_connect_failed">SSH 连接失败：%1$s</string>
+    <string name="ssh_input_overflow">终端输入队列已满，连接已中止，请重新连接</string>
     <string name="ssh_disconnect_title">断开连接</string>
     <string name="ssh_disconnect_confirm">确定要断开 SSH 连接吗？将发送 Ctrl+D 信号。</string>
     <string name="ssh_reboot_title">重启服务器</string>
@@ -247,10 +221,11 @@
 
     <!-- 安全 -->
     <string name="settings_security">安全</string>
-    <string name="settings_biometric">生物识别锁</string>
-    <string name="settings_biometric_desc">启用后每次打开应用需通过生物识别或设备密码验证</string>
+    <string name="settings_biometric">应用锁</string>
+    <string name="settings_biometric_desc">启动应用时需要通过系统身份验证</string>
+    <string name="biometric_unavailable">当前无法验证身份，请检查设备锁屏密码和生物识别设置后重试</string>
     <string name="biometric_prompt_title">身份验证</string>
-    <string name="biometric_prompt_subtitle">请通过生物识别或设备密码以继续</string>
+    <string name="biometric_prompt_subtitle">请完成系统身份验证以继续</string>
 
     <!-- 更新检查 -->
     <string name="update_check">检查更新</string>

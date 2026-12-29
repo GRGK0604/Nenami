@@ -33,7 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import java.util.Locale
 import androidx.compose.ui.unit.dp
 import com.sekusarisu.nenami.R
 
@@ -43,10 +43,9 @@ internal fun CircularUsageIndicator(
         percent: Double,
         detail: String,
         progressColor: Color,
-        ringSize: Dp = 72.dp,
-        strokeWidth: Dp = 6.dp,
         modifier: Modifier = Modifier
 ) {
+    val ringSize = 72.dp
     Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Bottom,
@@ -60,7 +59,7 @@ internal fun CircularUsageIndicator(
                     label = "sweep"
             )
             Canvas(modifier = Modifier.size(ringSize)) {
-                val stroke = strokeWidth.toPx()
+                val stroke = 6.dp.toPx()
                 val arcSize = size.width - stroke
                 val topLeft = Offset(stroke / 2f, stroke / 2f)
                 drawArc(
@@ -90,7 +89,7 @@ internal fun CircularUsageIndicator(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                        text = String.format("%.0f%%", percent.coerceIn(0.0, 100.0)),
+                        text = String.format(Locale.ROOT, "%.0f%%", percent.coerceIn(0.0, 100.0)),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -174,11 +173,11 @@ fun formatBytes(bytes: Long): String {
         unitIndex++
     }
     return if (value >= 100 || unitIndex == 0) {
-        String.format("%.0f %s", value, units[unitIndex])
+        String.format(Locale.ROOT, "%.0f %s", value, units[unitIndex])
     } else if (value >= 10) {
-        String.format("%.1f %s", value, units[unitIndex])
+        String.format(Locale.ROOT, "%.1f %s", value, units[unitIndex])
     } else {
-        String.format("%.2f %s", value, units[unitIndex])
+        String.format(Locale.ROOT, "%.2f %s", value, units[unitIndex])
     }
 }
 
@@ -192,11 +191,11 @@ fun formatSpeed(bytesPerSec: Long): String {
         unitIndex++
     }
     return if (value >= 100) {
-        String.format("%.0f %s", value, units[unitIndex])
+        String.format(Locale.ROOT, "%.0f %s", value, units[unitIndex])
     } else if (value >= 10) {
-        String.format("%.1f %s", value, units[unitIndex])
+        String.format(Locale.ROOT, "%.1f %s", value, units[unitIndex])
     } else {
-        String.format("%.2f %s", value, units[unitIndex])
+        String.format(Locale.ROOT, "%.2f %s", value, units[unitIndex])
     }
 }
 

@@ -49,6 +49,7 @@ class CryptoManager {
     }
 
     /** 获取或创建 KeyStore 中的 AES 密钥 */
+    @Synchronized
     private fun getOrCreateKey(): SecretKey {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE)
         keyStore.load(null)

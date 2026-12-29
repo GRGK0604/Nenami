@@ -46,9 +46,7 @@ import com.sekusarisu.nenami.ui.screen.NodeErrorContent
 import com.sekusarisu.nenami.ui.screen.NodeLoadingContent
 import com.sekusarisu.nenami.ui.screen.client.ClientManagementScreen
 import com.sekusarisu.nenami.ui.screen.nodedetail.NodeDetailScreen
-import com.sekusarisu.nenami.ui.screen.server.AddServerScreen
-import com.sekusarisu.nenami.ui.screen.server.ServerListScreen
-import com.sekusarisu.nenami.ui.screen.server.ServerReLoginScreen
+import com.sekusarisu.nenami.ui.screen.recoverSession
 import com.sekusarisu.nenami.ui.screen.soundClick
 
 class NodeListScreen : Screen {
@@ -90,18 +88,7 @@ class NodeListScreen : Screen {
                     is NodeListContract.Effect.NavigateToClientManagement -> {
                         navigator.push(ClientManagementScreen())
                     }
-                    is NodeListContract.Effect.NavigateToServerRelogin -> {
-                        navigator.replaceAll(ServerListScreen())
-                        navigator.push(
-                                ServerReLoginScreen(
-                                        serverId = effect.serverId,
-                                )
-                        )
-                    }
-                    is NodeListContract.Effect.NavigateToServerEdit -> {
-                        navigator.replaceAll(ServerListScreen())
-                        navigator.push(AddServerScreen(editServerId = effect.serverId))
-                    }
+                    is NodeListContract.Effect.RecoverSession -> navigator.recoverSession(effect.recovery)
                 }
             }
         }

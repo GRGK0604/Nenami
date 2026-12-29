@@ -1,5 +1,6 @@
 package com.sekusarisu.nenami.ui.screen.terminal
 
+import com.sekusarisu.nenami.data.local.preferences.UserPreferencesRepository
 import com.sekusarisu.nenami.mvi.UiEffect
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
@@ -11,7 +12,7 @@ object SshTerminalContract {
             val isConnecting: Boolean = true,
             val isConnected: Boolean = false,
             val error: String? = null,
-            val fontSize: Int = 20,
+            val fontSize: Int = UserPreferencesRepository.DEFAULT_TERMINAL_FONT_SIZE,
             val ctrlActive: Boolean = false,
             val altActive: Boolean = false,
             val fnMode: Boolean = false

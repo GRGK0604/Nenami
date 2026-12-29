@@ -4,6 +4,7 @@ import com.sekusarisu.nenami.domain.model.AdminPingTask
 import com.sekusarisu.nenami.domain.model.AdminPingTaskDraft
 import com.sekusarisu.nenami.domain.model.ManagedClient
 import com.sekusarisu.nenami.domain.model.PingTaskType
+import com.sekusarisu.nenami.domain.model.toDraft
 import com.sekusarisu.nenami.mvi.UiEvent
 import com.sekusarisu.nenami.mvi.UiState
 
@@ -36,19 +37,30 @@ object PingTaskManagementContract {
     }
 
     data class EditorState(
-        val mode: EditorMode,
-        val taskId: String? = null,
-        val draft: AdminPingTaskDraft = AdminPingTaskDraft()
-    )
+        val original: AdminPingTask? = null,
+        val draft: AdminPingTaskDraft = original?.toDraft() ?: AdminPingTaskDraft()
+    ) {
+        fun toggleClient(uuid: String): EditorState {
+            if (uuid in original?.groupMembers.orEmpty()) return this
+            return copy(draft = draft.copy(selectedClientUuids = draft.selectedClientUuids.toggle(uuid)))
+        }
+    }
 
     data class ServerBindingEditorState(
         val client: ManagedClient,
-        val selectedTaskIds: Set<String> = emptySet()
-    )
+        val selectedTaskIds: Set<String>
+    ) {
+        fun toggleTask(task: AdminPingTask): ServerBindingEditorState {
+            if (client.uuid in task.groupMembers) return this
+            return copy(selectedTaskIds = selectedTaskIds.toggle(task.id))
+        }
 
-    enum class EditorMode {
-        CREATE,
-        EDIT
+        fun changes(tasks: List<AdminPingTask>): List<AdminPingTask> = tasks.mapNotNull { task ->
+            val selected = task.id in selectedTaskIds
+            if (selected == (client.uuid in task.clients)) return@mapNotNull null
+            val clients = if (selected) task.clients + client.uuid else task.clients - client.uuid
+            task.copy(clients = clients)
+        }
     }
 
     sealed interface Event : UiEvent {
@@ -75,3 +87,5 @@ object PingTaskManagementContract {
         data class CommitReorder(val orderedIds: List<String>) : Event
     }
 }
+
+private fun Set<String>.toggle(id: String) = if (id in this) this - id else this + id

@@ -4,7 +4,11 @@ import android.content.Context
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.sekusarisu.nenami.R
 import com.sekusarisu.nenami.domain.model.applyTo
-import com.sekusarisu.nenami.domain.model.toDraft
+import com.sekusarisu.nenami.domain.model.AdminPingTaskDraft
+import com.sekusarisu.nenami.domain.model.DashboardSession
+import com.sekusarisu.nenami.ui.screen.client.PingTaskManagementContract.Event
+import com.sekusarisu.nenami.ui.screen.client.PingTaskManagementContract.EditorState
+import com.sekusarisu.nenami.ui.screen.client.PingTaskManagementContract.ServerBindingEditorState
 import com.sekusarisu.nenami.domain.repository.PingTaskRepository
 import com.sekusarisu.nenami.domain.repository.ServerRepository
 import com.sekusarisu.nenami.mvi.MviViewModel
@@ -31,75 +35,48 @@ class PingTaskManagementViewModel(
     private var loadJob: Job? = null
     private var requestedDirectory: ClientDirectory? = null
 
-    override fun onEvent(event: PingTaskManagementContract.Event) {
+    override fun onEvent(event: Event) {
+        if (currentState.isSaving || currentState.isReordering) return
         when (event) {
-            is PingTaskManagementContract.Event.SearchChanged -> {
+            is Event.SearchChanged -> {
                 setState { copy(searchQuery = event.query) }
                 applyFilters()
             }
-            is PingTaskManagementContract.Event.ViewChanged -> {
+            is Event.ViewChanged -> {
                 val showTasks = event.view == PingTaskManagementContract.ContentView.TASKS
                 setState { copy(currentView = event.view, isSortMode = showTasks && isSortMode) }
                 applyFilters()
             }
-            is PingTaskManagementContract.Event.TypeFilterChanged -> {
+            is Event.TypeFilterChanged -> {
                 setState { copy(selectedType = event.type) }
                 applyFilters()
             }
-            is PingTaskManagementContract.Event.ToggleSortMode -> toggleSortMode(event.enabled)
-            is PingTaskManagementContract.Event.AddClicked -> {
-                val editor = PingTaskManagementContract.EditorState(PingTaskManagementContract.EditorMode.CREATE)
-                setState { copy(editor = editor) }
+            is Event.ToggleSortMode -> toggleSortMode(event.enabled)
+            is Event.AddClicked -> setState { copy(editor = EditorState()) }
+            is Event.EditClicked -> {
+                val task = currentState.tasks.find { it.id == event.id } ?: return
+                setState { copy(editor = EditorState(task)) }
             }
-            is PingTaskManagementContract.Event.EditClicked -> openEditor(event.id)
-            is PingTaskManagementContract.Event.DismissEditor -> {
-                setState { copy(editor = null) }
+            is Event.DismissEditor -> setState { copy(editor = null) }
+            is Event.EditorNameChanged -> updateDraft { copy(name = event.value) }
+            is Event.EditorTargetChanged -> updateDraft { copy(target = event.value) }
+            is Event.EditorTypeChanged -> updateDraft { copy(type = event.value) }
+            is Event.EditorIntervalChanged -> updateDraft { copy(interval = event.value) }
+            is Event.ToggleEditorClient -> setState { copy(editor = editor?.toggleClient(event.uuid)) }
+            is Event.SaveEditor -> saveEditor()
+            is Event.DeleteClicked -> {
+                setState { copy(pendingDeleteTask = tasks.find { it.id == event.id }) }
             }
-            is PingTaskManagementContract.Event.EditorNameChanged -> updateEditor {
-                copy(draft = draft.copy(name = event.value))
+            is Event.DismissDelete -> setState { copy(pendingDeleteTask = null) }
+            is Event.ConfirmDelete -> deletePendingTask()
+            is Event.EditServerBindingClicked -> openServerBindingEditor(event.uuid)
+            is Event.ToggleServerTask -> {
+                val task = currentState.tasks.find { it.id == event.id } ?: return
+                setState { copy(serverBindingEditor = serverBindingEditor?.toggleTask(task)) }
             }
-            is PingTaskManagementContract.Event.EditorTargetChanged -> updateEditor {
-                copy(draft = draft.copy(target = event.value))
-            }
-            is PingTaskManagementContract.Event.EditorTypeChanged -> updateEditor {
-                copy(draft = draft.copy(type = event.value))
-            }
-            is PingTaskManagementContract.Event.EditorIntervalChanged -> updateEditor {
-                copy(draft = draft.copy(interval = event.value))
-            }
-            is PingTaskManagementContract.Event.ToggleEditorClient -> updateEditor {
-                val nextSelection =
-                    draft.selectedClientUuids.toMutableSet().apply {
-                        if (!add(event.uuid)) remove(event.uuid)
-                    }
-                copy(draft = draft.copy(selectedClientUuids = nextSelection))
-            }
-            is PingTaskManagementContract.Event.SaveEditor -> saveEditor()
-            is PingTaskManagementContract.Event.DeleteClicked -> {
-                val target = currentState.tasks.firstOrNull { it.id == event.id } ?: return
-                setState { copy(pendingDeleteTask = target) }
-            }
-            is PingTaskManagementContract.Event.DismissDelete -> {
-                setState { copy(pendingDeleteTask = null) }
-            }
-            is PingTaskManagementContract.Event.ConfirmDelete -> deletePendingTask()
-            is PingTaskManagementContract.Event.EditServerBindingClicked -> {
-                openServerBindingEditor(event.uuid)
-            }
-            is PingTaskManagementContract.Event.ToggleServerTask -> {
-                updateServerBindingEditor {
-                    val nextSelection =
-                        selectedTaskIds.toMutableSet().apply {
-                            if (!add(event.id)) remove(event.id)
-                        }
-                    copy(selectedTaskIds = nextSelection)
-                }
-            }
-            is PingTaskManagementContract.Event.DismissServerBinding -> {
-                setState { copy(serverBindingEditor = null) }
-            }
-            is PingTaskManagementContract.Event.SaveServerBinding -> saveServerBinding()
-            is PingTaskManagementContract.Event.CommitReorder -> commitReorder(event.orderedIds)
+            is Event.DismissServerBinding -> setState { copy(serverBindingEditor = null) }
+            is Event.SaveServerBinding -> saveServerBinding()
+            is Event.CommitReorder -> commitReorder(event.orderedIds)
         }
     }
 
@@ -122,6 +99,7 @@ class PingTaskManagementViewModel(
         }
         loadJob = screenModelScope.launch {
             management.run(
+                directory = directory,
                 onError = { e ->
                     if (refresh) {
                         setState { copy(isRefreshing = false) }
@@ -132,10 +110,7 @@ class PingTaskManagementViewModel(
                         setState { copy(isLoading = false, error = message) }
                     }
                 }
-            ) { session, serverId ->
-                check(directory.serverId == serverId && directory.baseUrl == session.baseUrl) {
-                    "面板已切换，请刷新后重试"
-                }
+            ) { session, _ ->
                 val tasks = pingTaskRepository.listPingTasks(session, directory.clients)
                 setState {
                     copy(directory = directory, tasks = tasks, isLoading = false, isRefreshing = false, error = null)
@@ -145,33 +120,12 @@ class PingTaskManagementViewModel(
         }
     }
 
-    private fun openEditor(id: String) {
-        val task = currentState.tasks.firstOrNull { it.id == id } ?: return
-        setState {
-            copy(
-                editor =
-                    PingTaskManagementContract.EditorState(
-                        mode = PingTaskManagementContract.EditorMode.EDIT,
-                        taskId = task.id,
-                        draft = task.toDraft()
-                    )
-            )
-        }
-    }
-
     private fun openServerBindingEditor(uuid: String) {
-        val client = currentState.clients.firstOrNull { it.uuid == uuid } ?: return
-        val selectedTaskIds =
-            currentState.tasks.filter { task -> uuid in task.clients }.map { it.id }.toSet()
-        setState {
-            copy(
-                serverBindingEditor =
-                    PingTaskManagementContract.ServerBindingEditorState(
-                        client = client,
-                        selectedTaskIds = selectedTaskIds
-                    )
-            )
+        val client = currentState.clients.find { it.uuid == uuid } ?: return
+        val selected = currentState.tasks.mapNotNullTo(mutableSetOf()) { task ->
+            task.id.takeIf { uuid in task.clients }
         }
+        setState { copy(serverBindingEditor = ServerBindingEditorState(client, selected)) }
     }
 
     private fun toggleSortMode(enabled: Boolean) {
@@ -186,193 +140,81 @@ class PingTaskManagementViewModel(
         setState { copy(isSortMode = enabled) }
     }
 
-    private fun updateEditor(
-        reducer: PingTaskManagementContract.EditorState.() -> PingTaskManagementContract.EditorState
-    ) {
+    private fun updateDraft(change: AdminPingTaskDraft.() -> AdminPingTaskDraft) {
         val editor = currentState.editor ?: return
-        setState { copy(editor = editor.reducer()) }
-    }
-
-    private fun updateServerBindingEditor(
-        reducer:
-            PingTaskManagementContract.ServerBindingEditorState.() ->
-                PingTaskManagementContract.ServerBindingEditorState
-    ) {
-        val editor = currentState.serverBindingEditor ?: return
-        setState { copy(serverBindingEditor = editor.reducer()) }
+        setState { copy(editor = editor.copy(draft = editor.draft.change())) }
     }
 
     private fun saveEditor() {
-        val editor = currentState.editor ?: return
-        setState { copy(isSaving = true) }
-        screenModelScope.launch {
-            management.run(
-                onError = { e ->
-                    setState { copy(isSaving = false) }
-                    sendEffect(
-                        ManagementEffect.ShowToast(
-                            context.getString(
-                                R.string.ping_task_management_save_failed,
-                                e.message
-                            )
-                        )
-                    )
-                }
-            ) { session, _ ->
-                when (editor.mode) {
-                    PingTaskManagementContract.EditorMode.CREATE -> {
-                        pingTaskRepository.addPingTask(
-                            session = session,
-                            draft = editor.draft
-                        )
-                        sendEffect(
-                            ManagementEffect.ShowToast(
-                                context.getString(R.string.ping_task_management_created)
-                            )
-                        )
-                    }
-                    PingTaskManagementContract.EditorMode.EDIT -> {
-                        val taskId = editor.taskId ?: throw IllegalArgumentException("缺少任务编号")
-                        val originalTask =
-                            currentState.tasks.firstOrNull { it.id == taskId }
-                                ?: throw IllegalArgumentException("未找到目标任务")
-                        pingTaskRepository.updatePingTasks(
-                            session = session,
-                            original = currentState.tasks,
-                            tasks = listOf(editor.draft.applyTo(originalTask))
-                        )
-                        sendEffect(
-                            ManagementEffect.ShowToast(
-                                context.getString(R.string.ping_task_management_saved)
-                            )
-                        )
-                    }
-                }
-                setState { copy(isSaving = false, editor = null) }
-                reloadTasks()
+        val state = currentState
+        val editor = state.editor ?: return
+        val original = editor.original
+        saveChange(R.string.ping_task_management_save_failed) { session ->
+            if (original == null) {
+                pingTaskRepository.addPingTask(session, editor.draft)
+                context.getString(R.string.ping_task_management_created)
+            } else {
+                val updated = editor.draft.applyTo(original)
+                pingTaskRepository.updatePingTasks(session, state.tasks, listOf(updated))
+                context.getString(R.string.ping_task_management_saved)
             }
         }
     }
 
     private fun deletePendingTask() {
         val target = currentState.pendingDeleteTask ?: return
-        setState { copy(pendingDeleteTask = null, isSaving = true) }
-        screenModelScope.launch {
-            management.run(
-                onError = { e ->
-                    setState { copy(isSaving = false) }
-                    sendEffect(
-                        ManagementEffect.ShowToast(
-                            context.getString(
-                                R.string.ping_task_management_delete_failed,
-                                e.message
-                            )
-                        )
-                    )
-                }
-            ) { session, _ ->
-                pingTaskRepository.deletePingTasks(
-                    session = session,
-                    ids = listOf(target.id)
-                )
-                setState { copy(isSaving = false) }
-                sendEffect(
-                    ManagementEffect.ShowToast(
-                        context.getString(R.string.ping_task_management_deleted, target.name)
-                    )
-                )
-                reloadTasks()
-            }
+        saveChange(R.string.ping_task_management_delete_failed) { session ->
+            pingTaskRepository.deletePingTasks(session, listOf(target.id))
+            context.getString(R.string.management_deleted, target.name)
         }
     }
 
     private fun saveServerBinding() {
-        val editor = currentState.serverBindingEditor ?: return
-        val clientUuid = editor.client.uuid
-        val originalSelectedIds =
-            currentState.tasks.filter { task -> clientUuid in task.clients }.map { it.id }.toSet()
-        val nextSelectedIds = editor.selectedTaskIds
-        if (originalSelectedIds == nextSelectedIds) {
+        val state = currentState
+        val editor = state.serverBindingEditor ?: return
+        val changes = editor.changes(state.tasks)
+        if (changes.isEmpty()) {
             setState { copy(serverBindingEditor = null) }
             return
         }
+        saveChange(R.string.ping_task_management_server_binding_save_failed) { session ->
+            pingTaskRepository.updatePingTasks(session, state.tasks, changes)
+            context.getString(
+                R.string.ping_task_management_server_binding_saved, editor.client.name.ifBlank { editor.client.uuid }
+            )
+        }
+    }
 
-        val updatedTasks =
-            currentState.tasks.mapNotNull { task ->
-                val shouldContain = task.id in nextSelectedIds
-                val currentlyContains = clientUuid in task.clients
-                if (shouldContain == currentlyContains) {
-                    null
-                } else {
-                    task.copy(
-                        clients =
-                            if (shouldContain) {
-                                (task.clients + clientUuid).distinct().sorted()
-                            } else {
-                                task.clients.filterNot { it == clientUuid }
-                            }
-                    )
-                }
-            }
-
-        setState { copy(isSaving = true) }
+    private fun saveChange(errorMessage: Int, change: suspend (DashboardSession) -> String) {
+        val directory = currentState.directory ?: return
+        setState { copy(isSaving = true, pendingDeleteTask = null) }
         screenModelScope.launch {
-            management.run(
-                onError = { e ->
-                    setState { copy(isSaving = false) }
-                    sendEffect(
-                        ManagementEffect.ShowToast(
-                            context.getString(
-                                R.string.ping_task_management_server_binding_save_failed,
-                                e.message
-                            )
-                        )
-                    )
-                }
-            ) { session, _ ->
-                if (updatedTasks.isNotEmpty()) {
-                    pingTaskRepository.updatePingTasks(
-                        session = session,
-                        original = currentState.tasks,
-                        tasks = updatedTasks
-                    )
-                }
-                setState { copy(isSaving = false, serverBindingEditor = null) }
-                sendEffect(
-                    ManagementEffect.ShowToast(
-                        context.getString(
-                            R.string.ping_task_management_server_binding_saved,
-                            editor.client.name.ifBlank { editor.client.uuid }
-                        )
-                    )
-                )
+            management.run(directory, onError = { e ->
+                setState { copy(isSaving = false) }
+                sendEffect(ManagementEffect.ShowToast(context.getString(errorMessage, e.message)))
+            }) { session, _ ->
+                val message = change(session)
+                setState { copy(isSaving = false, editor = null, serverBindingEditor = null) }
+                sendEffect(ManagementEffect.ShowToast(message))
                 reloadTasks()
             }
         }
     }
 
     private fun commitReorder(orderedIds: List<String>) {
-        val weights = reorderWeights(currentState.tasks.map { it.id }, orderedIds) ?: return
+        val state = currentState
+        val directory = state.directory ?: return
+        if (!state.isSortMode || state.isRefreshing) return
+        val weights = reorderWeights(state.tasks.map { it.id }, orderedIds) ?: return
         setState { copy(isReordering = true) }
         screenModelScope.launch {
-            management.run(
-                onError = { e ->
-                    setState { copy(isReordering = false, isSortMode = false) }
-                    reloadTasks()
-                    sendEffect(
-                        ManagementEffect.ShowToast(
-                            context.getString(
-                                R.string.ping_task_management_reorder_failed,
-                                e.message
-                            )
-                        )
-                    )
-                }
-            ) { session, _ ->
-                pingTaskRepository.reorderPingTasks(
-                    session = session,
-                    weights = weights
-                )
+            management.run(directory, onError = { e ->
+                setState { copy(isReordering = false, isSortMode = false) }
+                reloadTasks()
+                val message = context.getString(R.string.ping_task_management_reorder_failed, e.message)
+                sendEffect(ManagementEffect.ShowToast(message))
+            }) { session, _ ->
+                pingTaskRepository.reorderPingTasks(session, weights)
                 setState { copy(isReordering = false) }
                 reloadTasks()
             }
@@ -381,32 +223,19 @@ class PingTaskManagementViewModel(
 
     private fun applyFilters() {
         val state = currentState
-        val query = state.searchQuery.trim().lowercase()
-        val filteredTasks =
-            state.tasks.filter { task ->
-                val matchesQuery =
-                    query.isBlank() ||
-                        task.name.lowercase().contains(query) ||
-                        task.target.lowercase().contains(query) ||
-                        task.type.name.lowercase().contains(query) ||
-                        task.clients.any { it.lowercase().contains(query) }
-                val matchesType = state.selectedType == null || task.type == state.selectedType
-                matchesQuery && matchesType
+        val query = state.searchQuery.trim()
+        if (state.currentView == PingTaskManagementContract.ContentView.SERVERS) {
+            val clients = state.clients.filter { it.matchesSearch(query) }
+            setState { copy(filteredClients = clients, filteredTasks = emptyList()) }
+        } else {
+            val tasks = state.tasks.filter { task ->
+                (state.selectedType == null || task.type == state.selectedType) &&
+                    (query.isBlank() || task.name.contains(query, ignoreCase = true) ||
+                        task.target.contains(query, ignoreCase = true) ||
+                        task.type.name.contains(query, ignoreCase = true) ||
+                        task.clients.any { it.contains(query, ignoreCase = true) })
             }
-        val filteredClients =
-            state.clients.filter { client ->
-                query.isBlank() ||
-                    client.name.lowercase().contains(query) ||
-                    client.group.lowercase().contains(query) ||
-                    client.region.lowercase().contains(query) ||
-                    client.os.lowercase().contains(query) ||
-                    client.remark.lowercase().contains(query)
-            }
-        setState {
-            copy(
-                filteredTasks = filteredTasks,
-                filteredClients = filteredClients
-            )
+            setState { copy(filteredTasks = tasks, filteredClients = emptyList()) }
         }
     }
 }

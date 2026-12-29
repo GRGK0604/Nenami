@@ -2,12 +2,9 @@ package com.sekusarisu.nenami.ui.screen.client
 
 import android.content.Context
 import com.sekusarisu.nenami.R
-import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.domain.model.DashboardSession
-import com.sekusarisu.nenami.domain.model.ServerInstance
 import com.sekusarisu.nenami.domain.repository.ServerRepository
-import com.sekusarisu.nenami.ui.screen.isSessionAuthError
-import kotlinx.coroutines.CancellationException
+import com.sekusarisu.nenami.ui.screen.withActiveSession
 
 internal class ManagementSession(
     private val repository: ServerRepository,
@@ -17,27 +14,25 @@ internal class ManagementSession(
     private val onExpired: () -> Unit
 ) {
     suspend fun run(
+        directory: ClientDirectory? = null,
         onError: (Throwable) -> Unit,
         block: suspend (DashboardSession, Long) -> Unit
     ) {
-        var server: ServerInstance? = null
-        try {
-            server = repository.getActive() ?: error(context.getString(R.string.error_no_server_selected))
-            check(server.authType != AuthType.GUEST) { context.getString(guestMessage) }
-            block(repository.ensureSession(server), server.id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (server == null || server.authType == AuthType.GUEST || !e.isSessionAuthError()) {
+        repository.withActiveSession(context, guestMessage, onError = { e, recovery ->
+            if (recovery == null) {
                 onError(e)
-                return
+            } else {
+                onExpired()
+                sendEffect(ManagementEffect.ShowToast(e.message ?: context.getString(R.string.error_no_session)))
+                sendEffect(ManagementEffect.RecoverSession(recovery))
             }
-            onExpired()
-            sendEffect(ManagementEffect.ShowToast(e.message ?: context.getString(R.string.error_no_session)))
-            sendEffect(
-                if (server.authType == AuthType.PAT) ManagementEffect.NavigateToServerEdit(server.id)
-                else ManagementEffect.NavigateToServerRelogin(server.id)
-            )
+        }) { session, server ->
+            if (directory != null) {
+                check(directory.serverId == server.id && directory.baseUrl == session.baseUrl) {
+                    "面板已切换，请刷新后重试"
+                }
+            }
+            block(session, server.id)
         }
     }
 }

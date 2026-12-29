@@ -1,26 +1,17 @@
 package com.sekusarisu.nenami.domain.model
 
+// 各项指标可能独立缺失，null 表示该时间点没有上报，不能当作 0。
 data class LoadRecord(
-        val timeMillis: Long,
-        val cpu: Double, // %
-        val ramPercent: Double, // 已用/总量 百分比
-        val netIn: Long, // bytes/s
-        val netOut: Long, // bytes/s
-        val process: Int,
-        val connections: Int,
-        val connectionsUdp: Int = 0
+    val timeMillis: Long,
+    val cpu: Double?,
+    val ramPercent: Double?,
+    val netIn: Double?,
+    val netOut: Double?,
+    val process: Double?,
+    val connections: Double?,
+    val connectionsUdp: Double?
 )
 
-data class PingRecord(
-        val taskId: String,
-        val timeMillis: Long,
-        val value: Double // ms
-)
+data class PingRecord(val timeMillis: Long, val value: Double)
 
-data class PingTask(
-        val id: String,
-        val name: String,
-        val latest: Double
-)
-
-data class PingHistory(val tasks: List<PingTask>, val records: List<PingRecord>)
+data class PingTask(val id: String, val name: String, val points: List<PingRecord>)

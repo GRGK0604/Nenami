@@ -35,9 +35,7 @@ import com.sekusarisu.nenami.ui.screen.NodeErrorContent
 import com.sekusarisu.nenami.ui.screen.NodeLoadingContent
 import com.sekusarisu.nenami.domain.model.AuthType
 import com.sekusarisu.nenami.ui.screen.soundClick
-import com.sekusarisu.nenami.ui.screen.server.AddServerScreen
-import com.sekusarisu.nenami.ui.screen.server.ServerListScreen
-import com.sekusarisu.nenami.ui.screen.server.ServerReLoginScreen
+import com.sekusarisu.nenami.ui.screen.recoverSession
 import com.sekusarisu.nenami.ui.screen.terminal.SshTerminalScreen
 import org.koin.compose.koinInject
 import org.koin.core.parameter.parametersOf
@@ -71,18 +69,7 @@ class NodeDetailScreen(private val uuid: String) : Screen {
                     is NodeDetailContract.Effect.ShowToast -> {
                         Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                     }
-                    is NodeDetailContract.Effect.NavigateToServerRelogin -> {
-                        navigator.replaceAll(ServerListScreen())
-                        navigator.push(
-                                ServerReLoginScreen(
-                                        serverId = effect.serverId,
-                                )
-                        )
-                    }
-                    is NodeDetailContract.Effect.NavigateToServerEdit -> {
-                        navigator.replaceAll(ServerListScreen())
-                        navigator.push(AddServerScreen(editServerId = effect.serverId))
-                    }
+                    is NodeDetailContract.Effect.RecoverSession -> navigator.recoverSession(effect.recovery)
                 }
             }
         }
@@ -124,7 +111,7 @@ private fun NodeDetailScaffold(
             }
             state.node != null -> {
                 PullToRefreshBox(
-                        isRefreshing = false,
+                        isRefreshing = state.isRefreshing,
                         onRefresh = { onEvent(NodeDetailContract.Event.Refresh) },
                         modifier = Modifier.fillMaxSize().padding(innerPadding)
                 ) {

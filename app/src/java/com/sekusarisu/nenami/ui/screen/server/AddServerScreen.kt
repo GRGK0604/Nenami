@@ -73,19 +73,19 @@ class AddServerScreen(private val editServerId: Long? = null) : Screen {
         LaunchedEffect(Unit) {
             viewModel.effect.collect { effect ->
                 when (effect) {
-                    is ServerContract.Effect.ShowToast -> {
+                    is ServerContract.AddEffect.ShowToast -> {
                         Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                     }
-                    is ServerContract.Effect.ServerSaved -> {
+                    is ServerContract.AddEffect.ServerSaved -> {
                         Toast.makeText(
                                         context,
                                         R.string.add_server_saved,
                                         Toast.LENGTH_SHORT
                                 )
                                 .show()
-                        navigator.push(NodeListScreen())
+                        navigator.replace(NodeListScreen())
                     }
-                    is ServerContract.Effect.ServerUpdated -> {
+                    is ServerContract.AddEffect.ServerUpdated -> {
                         Toast.makeText(
                                         context,
                                         R.string.server_updated,
@@ -94,7 +94,6 @@ class AddServerScreen(private val editServerId: Long? = null) : Screen {
                                 .show()
                         navigator.pop()
                     }
-                    else -> {}
                 }
             }
         }
@@ -113,43 +112,31 @@ class AddServerScreen(private val editServerId: Long? = null) : Screen {
 fun AddServerContent(
     isEditMode: Boolean,
     state: ServerContract.AddState,
-    onEvent: (ServerContract.Event) -> Unit,
+    onEvent: (ServerContract.AddEvent) -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(
-            topBar = {
-                TopAppBar(
-                        title = {
-                            Text(
-                                    stringResource(
-                                            if (isEditMode) R.string.server_edit
-                                            else R.string.server_add
-                                    )
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = soundClick { onBack() }) {
-                                Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription =
-                                                stringResource(R.string.action_back)
-                                )
-                            }
-                        }
-                )
-            }
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(if (isEditMode) R.string.server_edit else R.string.server_add)) },
+                navigationIcon = {
+                    IconButton(onClick = soundClick(onBack)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                    }
+                }
+            )
+        }
     ) { innerPadding ->
         Column(
-                modifier =
-                        Modifier.fillMaxSize().padding(innerPadding)
-                                .padding(horizontal = 16.dp)
-                                .verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState())
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedTextField(
                     value = state.name,
-                    onValueChange = { onEvent(ServerContract.Event.UpdateName(it)) },
+                    onValueChange = { onEvent(ServerContract.AddEvent.UpdateName(it)) },
                     label = { Text(stringResource(R.string.add_server_name_label)) },
                     placeholder = { Text(stringResource(R.string.add_server_name_hint)) },
                     leadingIcon = { Icon(Icons.Default.Storage, contentDescription = null) },
@@ -162,8 +149,9 @@ fun AddServerContent(
 
             OutlinedTextField(
                     value = state.baseUrl,
+                    isError = state.baseUrl != "https://" && !state.validAddress,
                     onValueChange = {
-                        onEvent(ServerContract.Event.UpdateBaseUrl(it))
+                        onEvent(ServerContract.AddEvent.UpdateBaseUrl(it))
                     },
                     label = { Text(stringResource(R.string.add_server_url_label)) },
                     placeholder = { Text(stringResource(R.string.add_server_url_hint)) },
@@ -194,44 +182,20 @@ fun AddServerContent(
 @Composable
 private fun ServerAuthSelector(
     state: ServerContract.AddState,
-    onEvent: (ServerContract.Event) -> Unit
+    onEvent: (ServerContract.AddEvent) -> Unit
 ) {
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        SegmentedButton(
-                selected = state.authType == AuthType.PASSWORD,
-                onClick =
-                        soundClick {
-                            onEvent(
-                                    ServerContract.Event.UpdateAuthType(AuthType.PASSWORD)
-                            )
-                        },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3)
-        ) {
-            Text(stringResource(R.string.auth_type_password))
-        }
-        SegmentedButton(
-                selected = state.authType == AuthType.PAT,
-                onClick =
-                        soundClick {
-                            onEvent(
-                                    ServerContract.Event.UpdateAuthType(AuthType.PAT)
-                            )
-                        },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3)
-        ) {
-            Text(stringResource(R.string.auth_type_pat))
-        }
-        SegmentedButton(
-                selected = state.authType == AuthType.GUEST,
-                onClick =
-                        soundClick {
-                            onEvent(
-                                    ServerContract.Event.UpdateAuthType(AuthType.GUEST)
-                            )
-                        },
-                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3)
-        ) {
-            Text(stringResource(R.string.auth_type_guest))
+        AuthType.entries.forEachIndexed { index, type ->
+            val label = when (type) {
+                AuthType.PASSWORD -> R.string.auth_type_password
+                AuthType.PAT -> R.string.auth_type_pat
+                AuthType.GUEST -> R.string.auth_type_guest
+            }
+            SegmentedButton(
+                selected = state.authType == type,
+                onClick = soundClick { onEvent(ServerContract.AddEvent.UpdateAuthType(type)) },
+                shape = SegmentedButtonDefaults.itemShape(index, AuthType.entries.size)
+            ) { Text(stringResource(label)) }
         }
     }
 }
@@ -239,14 +203,14 @@ private fun ServerAuthSelector(
 @Composable
 private fun ServerCredentials(
     state: ServerContract.AddState,
-    onEvent: (ServerContract.Event) -> Unit
+    onEvent: (ServerContract.AddEvent) -> Unit
 ) {
     AnimatedVisibility(visible = state.authType == AuthType.PASSWORD) {
         Column {
             OutlinedTextField(
                     value = state.username,
                     onValueChange = {
-                        onEvent(ServerContract.Event.UpdateUsername(it))
+                        onEvent(ServerContract.AddEvent.UpdateUsername(it))
                     },
                     label = {
                         Text(stringResource(R.string.add_server_username_label))
@@ -267,7 +231,7 @@ private fun ServerCredentials(
             OutlinedTextField(
                     value = state.password,
                     onValueChange = {
-                        onEvent(ServerContract.Event.UpdatePassword(it))
+                        onEvent(ServerContract.AddEvent.UpdatePassword(it))
                     },
                     label = {
                         Text(stringResource(R.string.add_server_password_label))
@@ -291,7 +255,7 @@ private fun ServerCredentials(
         OutlinedTextField(
                 value = state.pat,
                 onValueChange = {
-                    onEvent(ServerContract.Event.UpdatePat(it))
+                    onEvent(ServerContract.AddEvent.UpdatePat(it))
                 },
                 label = { Text(stringResource(R.string.add_server_pat_label)) },
                 leadingIcon = {
@@ -312,12 +276,12 @@ private fun ServerCredentials(
 @Composable
 private fun ServerConnectionTest(
     state: ServerContract.AddState,
-    onEvent: (ServerContract.Event) -> Unit
+    onEvent: (ServerContract.AddEvent) -> Unit
 ) {
-    val testEnabled = !state.isTesting && state.hasCredentials()
+    val testEnabled = !state.isSaving && !state.isTesting && state.hasCredentials()
 
     FilledTonalButton(
-            onClick = soundClick { onEvent(ServerContract.Event.TestConnection) },
+            onClick = soundClick { onEvent(ServerContract.AddEvent.TestConnection) },
             enabled = testEnabled,
             modifier = Modifier.fillMaxWidth()
     ) {
@@ -333,54 +297,34 @@ private fun ServerConnectionTest(
         Text(stringResource(R.string.add_server_test_connection))
     }
 
-    state.testResult?.let { result ->
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors =
-                        CardDefaults.cardColors(
-                                containerColor =
-                                        MaterialTheme.colorScheme.primaryContainer
-                        )
-        ) {
-            Text(
-                    text = result,
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.bodyMedium
-            )
-        }
-    }
-
-    state.testError?.let { error ->
-        Spacer(modifier = Modifier.height(12.dp))
-        Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors =
-                        CardDefaults.cardColors(
-                                containerColor =
-                                        MaterialTheme.colorScheme.errorContainer
-                        )
-        ) {
-            Text(
-                    text = error,
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodyMedium
-            )
-        }
+    val message = state.testError ?: state.testResult ?: return
+    val failed = state.testError != null
+    val colors = MaterialTheme.colorScheme
+    Spacer(modifier = Modifier.height(12.dp))
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (failed) colors.errorContainer else colors.primaryContainer
+        )
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.padding(16.dp),
+            color = if (failed) colors.onErrorContainer else colors.onPrimaryContainer,
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }
 
 @Composable
 private fun SaveServerButton(
     state: ServerContract.AddState,
-    onEvent: (ServerContract.Event) -> Unit
+    onEvent: (ServerContract.AddEvent) -> Unit
 ) {
     val saveEnabled = !state.isSaving && state.name.isNotBlank() && state.hasCredentials()
 
     Button(
-            onClick = soundClick { onEvent(ServerContract.Event.SaveServer) },
+            onClick = soundClick { onEvent(ServerContract.AddEvent.SaveServer) },
             enabled = saveEnabled,
             modifier = Modifier.fillMaxWidth()
     ) {

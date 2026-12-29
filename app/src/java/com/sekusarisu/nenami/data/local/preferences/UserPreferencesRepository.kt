@@ -16,13 +16,6 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by
         preferencesDataStore(name = "user_preferences")
 
-/**
- * 用户偏好仓库
- *
- * 使用 DataStore Preferences 持久化：
- * - 主题颜色 (dynamic / teal / blue / purple / pink / orange / green)
- * - 深色模式 (system / light / dark)
- */
 class UserPreferencesRepository(private val context: Context) {
 
     companion object {

@@ -1,10 +1,5 @@
 package com.sekusarisu.nenami.ui.screen.settings
 
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,12 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RocketLaunch
-import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,18 +29,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
+import com.sekusarisu.nenami.rememberAuthentication
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.koin.koinScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -63,17 +53,6 @@ class SettingsHubScreen : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
         val viewModel = koinScreenModel<SettingsViewModel>()
-        val context = LocalContext.current
-
-        LaunchedEffect(Unit) {
-            viewModel.effect.collect { effect ->
-                when (effect) {
-                    is SettingsEffect.ShowToast -> {
-                        Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
 
         Scaffold(
                 modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -99,7 +78,6 @@ class SettingsHubScreen : Screen {
                                     .verticalScroll(rememberScrollState())
             ) {
                 PreferenceItems(viewModel)
-                BackupItems(viewModel)
                 SectionHeader(title = stringResource(R.string.settings_others))
                 SettingsNavItem(
                         icon = Icons.Default.Info,
@@ -116,8 +94,10 @@ class SettingsHubScreen : Screen {
 @Composable
 private fun PreferenceItems(viewModel: SettingsViewModel) {
     val state by viewModel.state.collectAsState()
-    val context = LocalContext.current
     val navigator = LocalNavigator.currentOrThrow
+    val authenticate = rememberAuthentication {
+        viewModel.onEvent(SettingsEvent.SetBiometricEnabled(!state.biometricEnabled))
+    }
 
     SectionHeader(title = stringResource(R.string.settings_general))
     SettingsToggleItem(
@@ -135,14 +115,7 @@ private fun PreferenceItems(viewModel: SettingsViewModel) {
         title = stringResource(R.string.settings_biometric),
         subtitle = stringResource(R.string.settings_biometric_desc),
         checked = state.biometricEnabled,
-        onCheckedChange = { newValue ->
-            authenticateWithBiometric(
-                activity = context as FragmentActivity,
-                onSuccess = {
-                    viewModel.onEvent(SettingsEvent.SetBiometricEnabled(newValue))
-                }
-            )
-        }
+        onCheckedChange = { authenticate() }
     )
 
     SectionHeader(title = stringResource(R.string.settings_ui))
@@ -160,38 +133,6 @@ private fun PreferenceItems(viewModel: SettingsViewModel) {
             title = stringResource(R.string.settings_visual_style),
             subtitle = stringResource(R.string.settings_visual_style_desc),
             onClick = soundClick { navigator.push(SettingsScreen()) }
-    )
-}
-
-@Composable
-private fun BackupItems(viewModel: SettingsViewModel) {
-    val exportLauncher =
-            rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
-                uri -> if (uri != null) viewModel.exportConfig(uri)
-            }
-    val importLauncher =
-            rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                if (uri != null) viewModel.importConfig(uri)
-            }
-
-    SectionHeader(title = stringResource(R.string.settings_backup))
-
-    SettingsNavItem(
-            icon = Icons.Default.Upload,
-            title = stringResource(R.string.settings_export_config),
-            subtitle = stringResource(R.string.settings_export_config_desc),
-            onClick = soundClick {
-                exportLauncher.launch("nenami-config-backup.json")
-            }
-    )
-
-    SettingsNavItem(
-            icon = Icons.Default.Download,
-            title = stringResource(R.string.settings_import_config),
-            subtitle = stringResource(R.string.settings_import_config_desc),
-            onClick = soundClick {
-                importLauncher.launch(arrayOf("application/json", "text/plain"))
-            }
     )
 }
 
@@ -244,46 +185,7 @@ private fun SectionHeader(title: String) {
     )
 }
 
-/**
- * 弹出生物识别/设备密码验证弹窗，成功后回调 [onSuccess]。
- * 若设备不支持任何认证方式，直接调用 [onSuccess]（降级放行）。
- */
-private fun authenticateWithBiometric(
-        activity: FragmentActivity,
-        onSuccess: () -> Unit
-) {
-    val authenticators =
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
-    val canAuth = BiometricManager.from(activity).canAuthenticate(authenticators)
-    if (canAuth != BiometricManager.BIOMETRIC_SUCCESS) {
-        // 设备不支持或未注册凭据，直接放行
-        onSuccess()
-        return
-    }
-    val prompt =
-            BiometricPrompt(
-                    activity,
-                    ContextCompat.getMainExecutor(activity),
-                    object : BiometricPrompt.AuthenticationCallback() {
-                        override fun onAuthenticationSucceeded(
-                                result: BiometricPrompt.AuthenticationResult
-                        ) {
-                            onSuccess()
-                        }
-                        // onAuthenticationError / onAuthenticationFailed → 不做任何操作，开关保持原值
-                    }
-            )
-    prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                    .setTitle(activity.getString(R.string.biometric_prompt_title))
-                    .setSubtitle(activity.getString(R.string.biometric_prompt_subtitle))
-                    .setAllowedAuthenticators(authenticators)
-                    .build()
-    )
-}
-
-/** 开关设置项：图标 + 标题/描述 + Switch */@Composable
+@Composable
 private fun SettingsToggleItem(
         icon: ImageVector,
         title: String,

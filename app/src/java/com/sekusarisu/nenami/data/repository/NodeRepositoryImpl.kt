@@ -10,67 +10,12 @@ import com.sekusarisu.nenami.domain.repository.NodeSnapshot
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import java.io.IOException
-import java.time.Instant
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.decodeFromJsonElement
-
-internal suspend fun NezhaApi.groupsByServer(session: DashboardSession): Map<ULong, Map<ULong, String>> {
-    val rows = nezhaJson.decodeFromJsonElement<List<GroupMembership>>(get(session, "server-group").items())
-    val memberships = mutableMapOf<ULong, MutableMap<ULong, String>>()
-    for ((group, servers) in rows) {
-        for (id in servers.orEmpty()) memberships.getOrPut(id) { mutableMapOf() }[group.id] = group.name
-    }
-    return memberships
-}
-
-internal fun String.countryFlag(): String {
-    val code = uppercase()
-    if (code.length != 2 || code == "UN" || !code.all { it in 'A'..'Z' }) return ""
-    return buildString { code.forEach { appendCodePoint(0x1F1E6 + (it - 'A')) } }
-}
-
-private val coreSuffix = Regex("""\s+(\d+)\s+(?:(?:Virtual|Physical) )?Core$""")
-
-internal fun ServerFrame.snapshot(groups: Map<ULong, Map<ULong, String>>): NodeSnapshot {
-    val nodes = servers.sortedByDescending { it.displayIndex }.map { server ->
-        val host = server.host
-        val state = server.state
-        val lastActive = server.lastActive?.let { Instant.parse(it).toEpochMilli() }
-        // now is truncated to seconds on the dashboard, last_active retains nanoseconds.
-        val online = lastActive != null && now - lastActive in -999L..30_000L
-        Node(
-            uuid = server.id.toString(),
-            name = server.name,
-            region = server.countryCode.countryFlag(),
-            groups = groups[server.id].orEmpty().values.toList(),
-            isOnline = online,
-            cpuUsage = state.cpu,
-            memUsed = state.memUsed,
-            memTotal = host.memTotal,
-            swapUsed = state.swapUsed,
-            swapTotal = host.swapTotal,
-            diskUsed = state.diskUsed,
-            diskTotal = host.diskTotal,
-            netIn = state.netInSpeed,
-            netOut = state.netOutSpeed,
-            netTotalUp = state.netOutTransfer,
-            netTotalDown = state.netInTransfer,
-            uptime = state.uptime,
-            os = host.os,
-            cpuName = host.cpu.joinToString { it.replace(coreSuffix, "") },
-            cpuCores = host.cpu.sumOf { coreSuffix.find(it)?.groupValues?.get(1)?.toIntOrNull() ?: 0 },
-            load1 = state.load1, load5 = state.load5, load15 = state.load15,
-            virtualization = host.virtualization,
-            arch = host.arch,
-            processes = state.processes, tcp = state.tcp, udp = state.udp
-        )
-    }
-    return NodeSnapshot(now, nodes)
-}
 
 class NodeRepositoryImpl(private val api: NezhaApi) : NodeRepository {
     override fun observeNodes(session: DashboardSession): Flow<NodeSnapshot> = channelFlow<NodeSnapshot> {
@@ -95,70 +40,55 @@ class NodeRepositoryImpl(private val api: NezhaApi) : NodeRepository {
     }
 
     override suspend fun loadHistory(
-        session: DashboardSession, node: Node, now: Long, hours: Int
-    ): List<LoadRecord> = coroutineScope {
+        session: DashboardSession, node: Node
+    ): List<LoadRecord> = withContext(Dispatchers.Default) {
         val id = node.uuid.toULong()
         val metrics = listOf("cpu", "memory", "net_in_speed", "net_out_speed", "process_count", "tcp_conn", "udp_conn")
         val series = metrics.map { metric ->
-            async(Dispatchers.Default) {
+            async {
                 val data = api.get(session, "server/$id/metrics?metric=$metric&period=1d")
                 val result = nezhaJson.decodeFromJsonElement<MetricSeries>(data)
                 require(result.serverId == id && result.metric == metric)
                 result
             }
         }.awaitAll()
-        mergeMetrics(series, node.memTotal, now, hours)
+        mergeMetrics(series, node.memTotal)
     }
 
     override suspend fun pingHistory(
-        session: DashboardSession, uuid: String, now: Long, hours: Int
-    ): PingHistory {
+        session: DashboardSession, uuid: String
+    ): List<PingTask> = withContext(Dispatchers.Default) {
         val id = uuid.toULong()
         val data = api.get(session, "server/$id/service?period=1d")
         val series = nezhaJson.decodeFromJsonElement<List<ServiceSeries>>(data.items())
         require(series.all { it.serverId == id })
-        return pingRecords(series, now, hours)
+        series.map { service ->
+            require(service.createdAt.size == service.avgDelay.size) { "Nezha 延迟数据格式无效" }
+            val points = service.createdAt.zip(service.avgDelay, ::PingRecord).sortedBy { it.timeMillis }
+            PingTask(service.monitorId.toString(), service.monitorName, points)
+        }
     }
 }
 
-internal fun mergeMetrics(
-    series: List<MetricSeries>, memTotal: Long, now: Long, hours: Int
-): List<LoadRecord> {
-    if (memTotal <= 0) return emptyList()
-    val window = (now - hours * 3_600_000L)..now
+internal fun mergeMetrics(series: List<MetricSeries>, memTotal: Long): List<LoadRecord> {
     val values = series.associate { metric ->
-        metric.metric to metric.dataPoints.orEmpty().filter { it.ts in window }.associate { it.ts to it.value }
+        metric.metric to metric.dataPoints.orEmpty().associate { it.ts to it.value }
     }
-    // The existing charts share one timeline. Never pair unrelated buckets by list position.
-    val timestamps = values.values.map { it.keys }.reduce { left, right -> left intersect right }
-    return timestamps.sorted().map { ts ->
-        fun point(name: String) = values.getValue(name).getValue(ts)
+    val timestamps = sortedSetOf<Long>()
+    for ((name, points) in values) {
+        if (name != "memory" || memTotal > 0) timestamps.addAll(points.keys)
+    }
+    return timestamps.map { ts ->
+        fun point(name: String) = values[name]?.get(ts)
         LoadRecord(
             timeMillis = ts,
             cpu = point("cpu"),
-            ramPercent = point("memory") * 100 / memTotal,
-            netIn = point("net_in_speed").toLong(),
-            netOut = point("net_out_speed").toLong(),
-            process = point("process_count").toInt(),
-            connections = point("tcp_conn").toInt(),
-            connectionsUdp = point("udp_conn").toInt()
+            ramPercent = if (memTotal > 0) point("memory")?.let { it * 100 / memTotal } else null,
+            netIn = point("net_in_speed"),
+            netOut = point("net_out_speed"),
+            process = point("process_count"),
+            connections = point("tcp_conn"),
+            connectionsUdp = point("udp_conn")
         )
     }
-}
-
-internal fun pingRecords(series: List<ServiceSeries>, now: Long, hours: Int): PingHistory {
-    val tasks = mutableListOf<PingTask>()
-    val records = mutableListOf<PingRecord>()
-    val window = (now - hours * 3_600_000L)..now
-    for (service in series) {
-        require(service.createdAt.size == service.avgDelay.size) { "Nezha 延迟数据格式无效" }
-        val points = service.createdAt.zip(service.avgDelay).filter { it.first in window }.sortedBy { it.first }
-        val id = service.monitorId.toString()
-        val latest = points.lastOrNull()?.second ?: continue
-        tasks.add(PingTask(id, service.monitorName, latest))
-        for ((time, value) in points) {
-            records.add(PingRecord(id, time, value))
-        }
-    }
-    return PingHistory(tasks, records)
 }

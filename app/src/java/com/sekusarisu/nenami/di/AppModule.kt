@@ -2,7 +2,6 @@ package com.sekusarisu.nenami.di
 
 import androidx.room.Room
 import com.sekusarisu.nenami.data.remote.NezhaApi
-import com.sekusarisu.nenami.data.backup.ConfigBackupManager
 import com.sekusarisu.nenami.data.local.NenamiDatabase
 import com.sekusarisu.nenami.data.local.crypto.CryptoManager
 import com.sekusarisu.nenami.data.local.preferences.UserPreferencesRepository
@@ -53,14 +52,11 @@ val appModule = module {
                 .build()
     }
 
-    single { get<NenamiDatabase>().serverInstanceDao() }
-
     // ─── Crypto ───
     single { CryptoManager() }
 
     // ─── Preferences ───
     single { UserPreferencesRepository(androidContext()) }
-    single { ConfigBackupManager(androidContext(), get()) }
 
     // ─── Remote Service ───
     single { NezhaApi(get()) }
@@ -81,7 +77,7 @@ val appModule = module {
     factory { ClientManagementViewModel(get(), get(), androidContext()) }
     factory { PingTaskManagementViewModel(get(), get(), androidContext()) }
     factory { (uuid: String) -> ClientEditViewModel(uuid, get(), get(), androidContext()) }
-    factory { SettingsViewModel(get(), get(), androidContext()) }
+    factory { SettingsViewModel(get()) }
     factory { AboutViewModel(get()) }
     factory { (uuid: String) -> NodeDetailViewModel(uuid, get(), get(), androidContext()) }
     factory { (uuid: String) -> SshTerminalViewModel(uuid, get(), get(), get(), androidContext()) }
